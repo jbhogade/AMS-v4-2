@@ -1,0 +1,18 @@
+{% load static %}
+<!--============== Start Code for shared AMS portal shell ==============-->
+<!doctype html><html lang="en" data-theme="obsidian"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Asset management portal">
+<title>{% block title %}AMS Portal{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}">{% block extra_css %}{% endblock %}
+<script src="{% static 'dashboard/js/dashboard.js' %}" defer></script>{% block extra_scripts %}{% endblock %}</head><body>
+<aside class="sidebar glass"><div class="brand"><b class="mark">A</b><span><strong>assetflow</strong><small>MANAGEMENT PORTAL</small></span></div>
+<div class="workspace">● &nbsp; OC Specialities <span>⌄</span></div><small class="navhead">OVERVIEW</small>
+<a class="nav nav-link {% if current_page == 'dashboard' %}active{% endif %}" href="/">▦ &nbsp; Dashboard</a><a class="nav nav-link {% if current_page == 'employees' %}active{% endif %}" href="/employees/">♙ &nbsp; Employees</a><small class="navhead">INVENTORY REPORT</small>
+<div class="nav">◈ &nbsp; All items <span>1,284</span></div><div class="nav">▣ &nbsp; Assets <span>528</span></div><div class="nav">⌁ &nbsp; Consumables <span>346</span></div><div class="nav">⚙ &nbsp; Spare parts <span>271</span></div><div class="nav">⌘ &nbsp; Equipment & accessories <span>139</span></div>
+<div class="sidefoot"><b>✳ &nbsp; Getting started</b><p>Your inventory at a glance. Preview data is illustrative.</p><hr>JB &nbsp; Jairaj Bhogade</div></aside>
+<main><header><span>Workspace &nbsp; / &nbsp; {% block breadcrumb %}Dashboard{% endblock %}</span><span class="badge">● Sample preview &nbsp; &nbsp; JB</span></header>
+<section class="content">{% block page_content %}{% endblock %}<footer>AMS · Django portal <span>Sample data only · No database connected</span></footer></section></main>
+</body></html>
+<!--============== End of the code ==============-->
+

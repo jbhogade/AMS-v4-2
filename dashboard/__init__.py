@@ -1,0 +1,1 @@
+"""AMS dashboard application package."""

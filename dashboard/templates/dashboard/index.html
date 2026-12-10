@@ -1,0 +1,13 @@
+{% extends "dashboard/base.html" %}
+<!--============== Start Code for dashboard report page ==============-->
+{% block title %}Overview · AMS{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+{% block page_content %}
+<div class="heading"><div><small class="eyebrow">— &nbsp; TUESDAY, 08 DECEMBER 2026</small><h1>Good morning, Jairaj <i>✦</i></h1><p>Here’s what’s happening across your inventory today.</p></div><label>Theme &nbsp;<select id="theme-select" aria-label="Choose theme"><option>obsidian</option><option>slate</option><option>midnight</option><option>emerald</option><option>amethyst</option><option>copper</option><option>arctic</option></select></label></div>
+<div class="notice">ⓘ &nbsp; <b>Preview data</b> &nbsp; Numbers and activity are illustrative sample data. No database is connected.</div>
+<div class="metrics">{% for label,value,change in metrics %}<article class="glass metric"><span>{{ label }}</span><b>{{ value }}</b><small>{{ change }}</small><i class="spark"></i></article>{% endfor %}</div>
+<div class="columns"><article class="glass panel"><div class="panelhead"><div><h2>Inventory overview</h2><p>Items by category · illustrative trend</p></div><b>1,284</b></div><div class="chart">{% for category,count,share,color in categories %}<div class="chartrow"><span>{{ category }}</span><div><i class="{{ color }}" style="width:{{ share }}%"></i></div><b>{{ count }}</b></div>{% endfor %}</div><small class="hint">Category totals shown for sample reporting only</small></article>
+<article class="glass panel"><h2>Recent activity</h2><p>Latest team updates</p>{% for title,detail,time,initials in activity %}<div class="activity"><i>{{ initials }}</i><span><b>{{ title }}</b><small>{{ detail }}</small><small>{{ time }}</small></span></div>{% endfor %}</article></div>
+<article class="glass panel tablepanel"><h2>Inventory snapshot</h2><p>Sample records across your inventory</p><div class="tablewrap"><table><thead><tr><th>ITEM</th><th>TYPE</th><th>LOCATION</th><th>STATUS</th></tr></thead><tbody>{% for item in inventory %}<tr><td><b>{{ item.name }}</b><small>{{ item.tag }}</small></td><td>{{ item.category }}</td><td>{{ item.location }}</td><td><span class="status">{{ item.status }}</span></td></tr>{% endfor %}</tbody></table></div></article>
+{% endblock %}
+<!--============== End of the code ==============-->
