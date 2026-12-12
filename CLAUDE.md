@@ -20,6 +20,21 @@ Dashboard and Employees page created and ready for review. The whole AMS is not 
 
 Update this file with scope and status after each project change.
 
+### Employee row actions (2026-12-12)
+Employee Master rows use one Actions dropdown containing View and Edit, plus status-based lifecycle options. Active employees can use Asset Report (Asset Issue Form) and Exit. After the Exit form is confirmed, status becomes Exited and the menu replaces Asset Report/Exit with Exit Report (Asset Handover Form). Asset entries and exit snapshots are saved in browser localStorage only; the report keeps an exit-time snapshot. These are browser-preview workflows and do not connect to an asset database. AMS-Test's employee row menu and Active/Exited report gating were used as behavior references. The site remains incomplete; the page is ready for review.
+
+### Employee directory viewport (2026-12-12)
+The Employee Master table sizes its inner vertical scroll area to display up to five records at a time, with sticky headings. Row Actions menus are temporarily placed at the document level while open so table scrolling and sticky columns do not clip their options.
+
+The Employee Actions dropdown is compact (210px target width), with wrapped long labels, smaller option padding, and restrained shadow styling.
+
+### Employee Own and Team counts (2026-12-12)
+Added count-only Own and Team columns after Email. Own counts current browser-local asset issue records associated with the employee. Team counts those records for all uniquely linked direct and nested reports, using Manager Id first and an unambiguous manager name as fallback. Empty counts display as 0. Mobile, SIM, and other resource assignment stores are not implemented; extend the aggregation as those workflows are added. These are derived columns and are excluded from employee import/export fields.
+
+The Employee action label is **Asset Report (Asset Issue Form)**. Existing browser-local asset issue entries remain stored with their current storage key to preserve preview data.
+
+The Employee **View** action opens a profile dialog modeled on the supplied reference: a profile header, employee details grid, Own/Team count groups for Assets, Mobile, SIM Card, and Other, and own/team asset detail lists. Only asset issue entries currently exist in browser preview data; other resource categories display zero as placeholders for later assignment workflows.
+
 - LAN preview: the current trusted development host 192.168.0.9 is allowed in ALLOWED_HOSTS.
 
 - Employees is a separate Django app at /employees/; it has no database writes and is linked from the shared sidebar.
@@ -32,10 +47,47 @@ Update this file with scope and status after each project change.
 - Increased typography across Dashboard and Employees; table values wrap for readability.
 
 
-## Employee master implementation (2026-12-08)
-The Employees page now adapts directory, profile, assignment, reassignment, exit handover, reactivation, issue report, import/export, and lookup workflows from AMS-Test. It remains a Django template app with fictional records and browser localStorage only. It does not call a .NET API or a database. SheetJS is bundled locally for Excel import/export; CSV remains supported. The existing seven themes and appearance system remain unchanged. For prerequisites and run steps see SETUP.md. Review employee workflow code in employees/static/employees/js/employees.js, markup in employees/templates/employees/index.html, styles in employees/static/employees/css/employees.css, and demo records in employees/views.py.
 
 
+## Current Employee Master (2026-12-11)
+Employee Master is a Django page with exactly these fields: Employee ID (Legacy), Employee Name, Department, Designation, Site/Location, Reports To Manager Name, Manager Id, Contact, Email, Status. Employee ID (Legacy), Employee Name, Department, and Designation are required on Add; new employees receive Active status automatically. Status can be changed on Edit. Employee ID is user-entered and editable. Reports To Manager Name uses an alphabetically sorted, searchable manager dropdown; selecting a manager fills Manager Id automatically. Both fields are optional.
 
-## Employee Master decisions (2026-12-12)
-The Django Employees page retains browser-only sample and localStorage data, existing employee assignment, holdings, and handover workflows, plus the Employee Master fields and compact form. Required fields are Employee ID (Legacy), Employee Name, Department, and Designation. New employees default to Active; Status appears for edits. Department, Designation, and Site/Location can be added inline with a unique 2–5 character alphanumeric short name. Templates/import/export support CSV and Excel formats (.xls, .xlsx; import also accepts .xlsm and .xlsb); template headings star required fields. The shared theme selector is beside the preview user badge. Employee ID and Employee Name plus the final Actions column stay pinned during horizontal scrolling. No database is connected; SQL Server remains a future decision.
+The page supports browser-local add/edit, profile view, search, filtering, sorting, CSV/Excel import/export, templates, and import row feedback. Seed records are illustrative. No database or .NET API is used. The existing seven glass themes remain. Setup and field requirements are in SETUP.md. Employee page implementation is in the employees Django app.
+
+### Employee form grouping (2026-12-11)
+The Add/Edit Employee form groups fields into Identity, Work Details, and Contact. Status is hidden on Add and assigned Active automatically. It is available as an editable field when editing a saved employee.
+
+
+The Employee Master directory retains top-level search and site/status filters. Per-column filter inputs beneath the table headings are removed.
+
+### Employee form spacing and lookup shortcuts
+The Employee dialog uses compact section and field spacing. Department and Designation have inline `+` buttons that add values to the browser-local preview lookups and select the new value in the open form. New values become available to subsequent employee entries in the same browser.
+
+Site / Location now has the same inline quick-add behavior as Department and Designation; these lookup values remain browser-local.
+
+Department, Designation, and Site quick-add forms collect a full name plus a required 2–5 character alphanumeric short name. Short names are uppercased and unique within each lookup category; both lookup lists and codes remain browser-local.
+
+The Employee Add/Edit dialog width is up to 960px on desktop for the two-field lookup quick-add form, and scales to the viewport on small screens.
+
+The Employee quick-add layout uses non-nested form labels and a contained full-width editor row beneath each field; dialog width is capped at 880px and responsive.
+
+Employee Master table behavior: first two columns (Employee ID, Employee Name) are sticky on the left and Actions remains sticky on the right during horizontal scrolling.
+
+All current record tables follow the pinned-column convention: first two columns remain fixed during horizontal scrolling, and the final Actions column remains fixed where present. This covers the Employee Master and Dashboard Inventory snapshot; the Dashboard snapshot has no Actions column.
+
+### Employee bulk import/export
+Theme selection is in the shared top-right header beside the preview user badge. Employee Template, Import, Export, and Add Employee actions are grouped in the Employee page heading. CSV, `.xls`, and `.xlsx` templates and exports are available; imports also accept `.xlsm` and `.xlsb` using the bundled SheetJS library. Excel templates place the Employee Master headers on the first sheet and a field guide on the second. Bulk data is browser-local only, not database-backed.
+
+Employee CSV, .xls, and .xlsx templates add an asterisk to required field headings (Employee ID, Name, Department, Designation). The Excel Read Me explains the marker; import heading normalization strips the asterisk.
+
+### Reporting manager imports and selection
+Employee bulk imports upsert all employee rows before resolving manager references, so a manager may appear later in the source file than their direct reports. Manager ID is matched first, then manager name. An unresolved name/ID remains on the employee for resolution after a later manager import. In Add/Edit, manager choices are alphabetized and searchable; choosing one stores both the manager name and employee ID in browser-local preview data. No database connection is active yet.
+
+Import heading aliases support common legacy employee ID, name, department, reporting manager name, and manager ID header variants. Manager ID references are resolved before names; ambiguous names remain unresolved until an ID is supplied.
+
+Manager search is embedded inside the expanded manager dropdown above the alphabetical list, rather than rendered as a separate field.
+
+After Add Employee saves or a bulk import completes, Employee Master resets its sort to Employee ID ascending.
+
+Employee Master defaults to Employee ID ascending on initial page load and after refresh. Reporting-manager dropdown options are sorted independently by employee name ascending.
+

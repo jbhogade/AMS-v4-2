@@ -51,11 +51,172 @@
 @media(max-width:560px){.emp-toolbar-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.emp-toolbar-actions .emp-btn{white-space:normal}.emp-facility{grid-template-columns:1fr auto auto;gap:8px}.emp-row-actions{min-width:150px}}
 /*-------------- End of the code ------------------------------*/
 
-
-/*-------------- Start Code for Employee bulk toolbar, compact form, and frozen record columns -----------------*/
-.emp-heading-actions{align-items:flex-end;flex-wrap:wrap;justify-content:flex-end}.emp-bulk-actions{display:flex;align-items:flex-end;justify-content:flex-end;gap:7px;flex-wrap:wrap}.emp-format-action{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;border:1px solid var(--line);border-radius:8px;padding:4px 5px;background:var(--panel)}.emp-format-action select{border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);font-size:11px;padding:5px 6px}.emp-format-action .emp-btn,.emp-bulk-actions>.emp-file-label{padding:7px 9px;font-size:11px}.emp-bulk-actions>.emp-file-label{min-height:34px;display:inline-flex;align-items:center}
-.emp-dialog#employee-dialog{width:min(880px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;padding:14px 16px}.emp-dialog#employee-dialog>form>header{margin-bottom:8px}.emp-dialog#employee-dialog .emp-form-section{padding:8px 10px;margin:6px 0}.emp-dialog#employee-dialog .emp-form-section h3{font-size:13px;margin:0 0 7px}.emp-dialog#employee-dialog .emp-form-grid{gap:8px 12px}.emp-dialog#employee-dialog .emp-form-grid label{font-size:12px;gap:4px;min-width:0;align-content:start}.emp-dialog#employee-dialog .emp-form-grid input,.emp-dialog#employee-dialog .emp-form-grid select{padding:7px 9px;font-size:13px;min-height:34px}.emp-label-text{display:block;min-height:17px}.emp-label-text em{display:inline;color:var(--red);font-style:normal}
-.emp-inline-entry{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:6px;width:100%;min-width:0}.emp-inline-entry>input{width:100%;min-width:0}.emp-lookup-add{width:34px;height:34px;border:1px dashed var(--accent);border-radius:8px;background:var(--soft);color:var(--accent);font-size:20px;cursor:pointer}.emp-lookup-editor{grid-column:1/-1;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,.55fr) auto auto;align-items:end;gap:7px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}.emp-lookup-editor[hidden],#emp-status-section[hidden]{display:none!important}.emp-lookup-field{display:grid;min-width:0;gap:4px;color:var(--muted);font-size:11px}.emp-lookup-editor .emp-lookup-field input{width:100%;min-width:0;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:12px 'DM Sans',sans-serif}.emp-lookup-editor button{min-height:34px;white-space:nowrap}.emp-lookup-editor small{grid-column:1/-1;color:var(--red);font-size:11px}
-.emp-table-wrap{position:relative;isolation:isolate;overscroll-behavior-inline:contain}.emp-master-table{min-width:1780px}.emp-master-table th:nth-child(1),.emp-master-table td:nth-child(1){position:sticky;left:0;width:145px;min-width:145px;z-index:3;background:var(--panel);box-shadow:1px 0 0 var(--line)}.emp-master-table th:nth-child(2),.emp-master-table td:nth-child(2){position:sticky;left:145px;width:175px;min-width:175px;z-index:3;background:var(--panel);box-shadow:1px 0 0 var(--line)}.emp-master-table thead th:nth-child(1),.emp-master-table thead th:nth-child(2){z-index:5}.emp-master-table th:last-child,.emp-master-table td:last-child{position:sticky;right:0;width:150px;min-width:150px;z-index:3;background:var(--panel);box-shadow:-1px 0 0 var(--line)}.emp-master-table thead th:last-child{z-index:5}.emp-master-table tbody td.emp-empty{position:static;box-shadow:none}.emp-row-actions{flex-wrap:wrap}
-@media(max-width:900px){.emp-heading-actions{align-self:stretch;margin:0;justify-content:flex-start}.emp-bulk-actions{justify-content:flex-start}}@media(max-width:640px){.emp-dialog#employee-dialog{width:calc(100% - 16px)}.emp-lookup-editor{grid-template-columns:minmax(0,1fr) minmax(82px,.7fr) auto auto;gap:5px;padding:6px}.emp-lookup-field{font-size:10px}}@media(max-width:560px){.emp-bulk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.emp-bulk-actions>*{justify-content:center}.emp-format-action{min-width:0}.emp-format-action select{min-width:55px}}
+/*-------------- Start Code for five-row Employee table viewport and visible Actions menu -----------------*/
+/* The inner directory scrolls vertically after five records, and its column headings remain visible. */
+.emp-table-wrap{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:var(--accent) var(--panel)}
+.emp-master-table thead th{position:sticky;top:0;z-index:4}
+.emp-master-table thead th:nth-child(1),.emp-master-table thead th:nth-child(2),.emp-master-table thead th:last-child{z-index:6}
+/* Menus are temporarily moved to the document body so the table scroller cannot clip their options. */
+body>.emp-action-menu{min-width:min(210px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
+@media(max-width:400px){body>.emp-action-menu{min-width:0}}
 /*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for Employee Master field layout -----------------*/
+.emp-master-table{min-width:1580px}.emp-master-table td{min-width:110px;max-width:260px;overflow-wrap:anywhere}.emp-master-table th:nth-child(1),.emp-master-table td:nth-child(1){min-width:145px}.emp-master-table th:nth-child(2),.emp-master-table td:nth-child(2){min-width:175px}.emp-master-table th:nth-child(6),.emp-master-table td:nth-child(6){min-width:190px}.emp-master-table th:nth-child(9),.emp-master-table td:nth-child(9){min-width:220px}.emp-master-table th button{font-size:11px}.emp-required-note{font-size:13px;color:var(--muted);margin:0 0 12px}.emp-required-note em{color:var(--red);font-style:normal}.emp-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.emp-profile-grid dd{overflow-wrap:anywhere}
+@media(max-width:560px){.emp-master-table{min-width:1380px}.emp-profile-grid{grid-template-columns:1fr}}
+/*-------------- End of the code ------------------------------*/
+
+/*-------------- Start Code for grouped Employee form sections -----------------*/
+.emp-form-section{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 15px;margin:12px 0}.emp-form-section h3{display:flex;align-items:center;gap:9px;margin:0 0 13px;font:650 15px Manrope;color:var(--text)}.emp-form-section h3 span{display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:var(--soft);color:var(--accent);font-size:13px}.emp-form-section h3 small{font:400 12px 'DM Sans',sans-serif;color:var(--muted)}.emp-form-section .emp-form-grid{gap:12px}.emp-status-section{background:var(--soft)}.emp-status-section .emp-form-grid{grid-template-columns:minmax(220px,1fr)}
+@media(max-width:560px){.emp-form-section{padding:12px}.emp-status-section .emp-form-grid{grid-template-columns:1fr}}
+/*-------------- End of the code ------------------------------*/
+
+/*-------------- Start Code for Add Employee default status -----------------*/
+#emp-status-section[hidden]{display:none!important}
+/*-------------- End of the code ------------------------------*/
+
+/*-------------- Start Code for compact Add Employee form and inline lookup buttons -----------------*/
+.emp-dialog#employee-dialog{width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:14px 16px;overflow-y:auto}.emp-dialog#employee-dialog>form>header{margin-bottom:8px}.emp-dialog#employee-dialog h2{font-size:18px;margin-top:3px}.emp-dialog#employee-dialog .emp-required-note{font-size:11px;margin:0 0 7px}.emp-dialog#employee-dialog .emp-form-section{padding:7px 10px;margin:6px 0;border-radius:9px}.emp-dialog#employee-dialog .emp-form-section h3{font-size:13px;margin:0 0 7px;gap:7px}.emp-dialog#employee-dialog .emp-form-section h3 span{width:21px;height:21px;font-size:11px;border-radius:6px}.emp-dialog#employee-dialog .emp-form-grid{gap:7px 10px}.emp-dialog#employee-dialog .emp-form-grid label{font-size:11px;gap:3px}.emp-dialog#employee-dialog .emp-form-grid input,.emp-dialog#employee-dialog .emp-form-grid select{padding:7px 9px;font-size:13px;min-height:34px}.emp-inline-entry{display:flex;align-items:center;gap:6px;min-width:0}.emp-inline-entry input{flex:1;min-width:0}.emp-lookup-add{width:34px;height:34px;flex:none;border:1px dashed var(--accent);border-radius:8px;background:var(--soft);color:var(--accent);font-size:21px;line-height:1;cursor:pointer}.emp-lookup-add:hover,.emp-lookup-add:focus-visible{background:var(--accent);color:var(--bg);outline:2px solid var(--accent);outline-offset:2px}.emp-dialog#employee-dialog form>footer{margin-top:8px;padding-top:8px}.emp-dialog#employee-dialog form>footer .emp-btn{padding:7px 11px}
+@media(max-height:760px){.emp-dialog#employee-dialog{padding:10px 13px}.emp-dialog#employee-dialog .emp-form-section{padding:5px 9px;margin:4px 0}.emp-dialog#employee-dialog .emp-form-grid{gap:5px 9px}}
+@media(max-width:560px){.emp-dialog#employee-dialog{width:calc(100% - 16px);max-height:calc(100dvh - 16px);padding:10px}.emp-dialog#employee-dialog .emp-form-grid{grid-template-columns:1fr 1fr;gap:7px}.emp-dialog#employee-dialog .emp-form-section{padding:7px}}
+/*-------------- End of the code ------------------------------*/
+
+/*-------------- Start Code for Department, Designation, and Site inline quick-add -----------------*/
+.emp-lookup-editor{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center}.emp-lookup-editor[hidden]{display:none!important}.emp-lookup-editor input{min-width:0}.emp-lookup-editor button{min-height:32px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--soft);color:var(--text);font:600 12px 'DM Sans',sans-serif;cursor:pointer}.emp-lookup-editor button[data-save-lookup]{background:var(--accent);color:var(--bg)}.emp-lookup-editor small{grid-column:1/-1;min-height:0;color:var(--red);font-size:11px}.emp-inline-entry{width:100%}
+/*-------------- End of the code -----------------*/
+/* Keep the inline quick-add editor on its own compact row while it is open. */
+.emp-inline-entry:has(.emp-lookup-editor:not([hidden])){flex-wrap:wrap}.emp-lookup-editor{flex:1 0 100%}
+
+/*-------------- Start Code for full-name and short-name lookup quick-add -----------------*/
+.emp-lookup-editor{grid-template-columns:minmax(0,1fr) minmax(110px,.55fr) auto auto}.emp-lookup-editor label{display:grid;gap:3px;color:var(--muted);font-size:10px}.emp-lookup-editor label input{width:100%;min-height:32px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:12px 'DM Sans',sans-serif}.emp-lookup-editor small{grid-column:1/-1}@media(max-width:560px){.emp-lookup-editor{grid-template-columns:minmax(0,1fr) minmax(75px,.6fr) auto auto}.emp-lookup-editor label{font-size:9px}}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for wider Employee quick-add frame -----------------*/
+/* Give the full-name and short-name controls enough horizontal space on desktop. */
+.emp-dialog#employee-dialog{width:min(960px,calc(100% - 24px))}
+@media(max-width:560px){.emp-dialog#employee-dialog{width:calc(100% - 16px)}}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for balanced Employee dialog and lookup row layout -----------------*/
+/* Avoid nested labels and keep each quick-add editor aligned beneath its own lookup. */
+.emp-dialog#employee-dialog{width:min(880px,calc(100% - 24px))}
+.emp-dialog#employee-dialog .emp-form-grid>label{min-width:0;align-content:start;line-height:1.4}
+.emp-label-text{display:block;min-height:17px}
+.emp-label-text em{display:inline;color:var(--red);font-style:normal}
+.emp-inline-entry{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:6px;width:100%}
+.emp-inline-entry>input{width:100%;min-width:0}
+.emp-lookup-editor{grid-column:1/-1;width:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,.55fr) auto auto;align-items:end;gap:7px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.emp-lookup-editor[hidden]{display:none!important}
+.emp-lookup-field{display:grid;min-width:0;gap:4px;color:var(--muted);font-size:11px}
+.emp-lookup-editor .emp-lookup-field input{width:100%;min-width:0;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:12px 'DM Sans',sans-serif}
+.emp-lookup-editor button{min-height:34px;white-space:nowrap}
+.emp-lookup-editor small{grid-column:1/-1}
+@media(max-width:640px){.emp-dialog#employee-dialog{width:calc(100% - 16px)}.emp-lookup-editor{grid-template-columns:minmax(0,1fr) minmax(82px,.7fr) auto auto;gap:5px;padding:6px}.emp-lookup-field{font-size:10px}}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for frozen Employee Master columns -----------------*/
+/* Keep employee identity and row actions visible while the middle columns scroll horizontally. */
+.emp-table-wrap{position:relative;isolation:isolate;overscroll-behavior-inline:contain}
+.emp-master-table th:nth-child(1),.emp-master-table td:nth-child(1){position:sticky;left:0;width:145px;min-width:145px;z-index:3;background:var(--panel);box-shadow:1px 0 0 var(--line)}
+.emp-master-table th:nth-child(2),.emp-master-table td:nth-child(2){position:sticky;left:145px;width:175px;min-width:175px;z-index:3;background:var(--panel);box-shadow:1px 0 0 var(--line)}
+.emp-master-table thead th:nth-child(1),.emp-master-table thead th:nth-child(2){z-index:5}
+.emp-master-table th:last-child,.emp-master-table td:last-child{position:sticky;right:0;width:118px;min-width:118px;z-index:3;background:var(--panel);box-shadow:-1px 0 0 var(--line)}
+.emp-master-table thead th:last-child{z-index:5}
+.emp-master-table tbody td.emp-empty{position:static;box-shadow:none}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for pinned columns in all Employee record views -----------------*/
+/* Apply the same first-two and final Actions column behavior to Employee table variants. */
+.emp-table-wrap .emp-master-table th:nth-child(1),.emp-table-wrap .emp-master-table td:nth-child(1),.emp-table-wrap .emp-master-table th:nth-child(2),.emp-table-wrap .emp-master-table td:nth-child(2),.emp-table-wrap .emp-master-table th:last-child,.emp-table-wrap .emp-master-table td:last-child{background:var(--panel)}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for Employee bulk action controls -----------------*/
+.emp-heading-actions{align-items:flex-end;flex-wrap:wrap;justify-content:flex-end}
+.emp-bulk-actions{display:flex;align-items:flex-end;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.emp-format-action{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;border:1px solid var(--line);border-radius:8px;padding:4px 5px;background:var(--panel)}
+.emp-format-action select{border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);font-size:11px;padding:5px 6px}
+.emp-format-action .emp-btn,.emp-bulk-actions>.emp-file-label{padding:7px 9px;font-size:11px}
+.emp-bulk-actions>.emp-file-label{min-height:34px;display:inline-flex;align-items:center}
+@media(max-width:900px){.emp-heading-actions{align-self:stretch;margin:0;justify-content:flex-start}.emp-bulk-actions{justify-content:flex-start}}
+@media(max-width:560px){.emp-bulk-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.emp-bulk-actions>*{justify-content:center}.emp-format-action{min-width:0}.emp-format-action select{min-width:55px}}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for searchable reporting manager picker -----------------*/
+.emp-manager-picker{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0}.emp-manager-picker input{min-height:32px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:12px 'DM Sans',sans-serif}.emp-manager-picker select{width:100%;min-width:0;min-height:34px;font-size:12px;padding:6px 8px;text-transform:none}.emp-manager-picker select option{background:var(--side);color:var(--text)}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for manager search inside the dropdown -----------------*/
+.emp-manager-picker{position:relative;display:block;min-width:0}.emp-manager-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:36px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:13px 'DM Sans',sans-serif;text-align:left;cursor:pointer}.emp-manager-toggle::after{content:"⌄";margin-left:10px;color:var(--muted)}.emp-manager-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:30;display:grid;gap:6px;width:min(380px,calc(100vw - 64px));max-height:280px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--side);box-shadow:0 16px 38px #0009}.emp-manager-menu[hidden]{display:none!important}.emp-manager-menu>input{position:sticky;top:0;width:100%;min-height:34px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);font:13px 'DM Sans',sans-serif}.emp-manager-options{display:grid;gap:3px;overflow:auto;max-height:220px}.emp-manager-option{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:7px 9px;border:0;border-radius:6px;background:transparent;color:var(--text);font:13px 'DM Sans',sans-serif;text-align:left;cursor:pointer}.emp-manager-option:hover,.emp-manager-option:focus-visible,.emp-manager-option.selected{outline:0;background:var(--soft);color:var(--accent)}.emp-manager-option small{color:var(--muted);font-size:11px}
+/*-------------- End of the code -----------------*/
+/* Keep the dropdown menu hidden until the manager control is opened. */
+.emp-manager-menu[hidden]{display:none!important}
+
+/*-------------- Start Code for Employee row Actions dropdown and browser preview forms -----------------*/
+.emp-row-actions{position:relative;display:flex;justify-content:center;min-width:112px}
+.emp-action-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:92px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--text);font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.emp-action-toggle:hover,.emp-action-toggle[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.emp-action-menu{display:grid;gap:2px;min-width:0;width:210px;max-height:min(65vh,420px);overflow:auto;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--side);box-shadow:0 12px 28px #0009}
+.emp-action-menu[hidden]{display:none!important}
+.emp-action-menu button{width:100%;padding:7px 8px;border:0;border-radius:6px;background:transparent;color:var(--text);font:500 12px/1.35 'DM Sans',sans-serif;text-align:left;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.emp-action-menu button:hover,.emp-action-menu button:focus-visible{outline:0;background:var(--soft);color:var(--accent)}
+.emp-action-menu button.danger{color:var(--red)}
+.emp-action-dialog{width:min(720px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto}
+.emp-action-dialog>form>header,.emp-action-dialog>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.emp-action-dialog h2{margin:3px 0;font:650 20px Manrope,sans-serif}
+.emp-action-dialog header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.emp-action-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.emp-action-fields label{display:grid;gap:5px;color:var(--muted);font-size:13px}
+.emp-action-fields label:has(textarea){grid-column:1/-1}
+.emp-action-fields em{color:var(--red);font-style:normal}
+.emp-action-fields input,.emp-action-fields textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:14px 'DM Sans',sans-serif}
+.emp-action-fields textarea{min-height:72px;resize:vertical}
+.emp-action-note{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--muted);font-size:13px;line-height:1.5}
+.emp-action-dialog form>footer,.emp-action-dialog>footer{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.emp-exit-report{font-size:14px;line-height:1.55}
+.emp-exit-report h3,#asset-report-history h3{margin:16px 0 6px;font:650 15px Manrope,sans-serif}
+#asset-report-history .emp-action-note{margin:0 0 12px}
+@media(max-width:560px){.emp-action-fields{grid-template-columns:1fr}.emp-action-fields label:has(textarea){grid-column:auto}.emp-action-dialog{width:calc(100% - 16px);padding:13px}}
+/*-------------- End of the code ------------------------------*/
+
+/*-------------- Start Code for final Own and Team count column sizing -----------------*/
+/* Keep the two new numeric columns visible within the wide, horizontally scrollable directory table. */
+.emp-master-table{min-width:1800px}
+.emp-master-table .emp-count-heading,.emp-master-table .emp-assignment-count{width:82px;min-width:82px;text-align:center!important}
+.emp-master-table .emp-assignment-count{font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent)}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for Employee Profile View assignment summary -----------------*/
+/* Shape the View dialog as a readable employee profile with ownership summary cards. */
+.emp-profile-dialog{width:min(760px,calc(100% - 24px));max-height:min(88dvh,900px);padding:20px;overflow:auto}
+.emp-profile-dialog>header{padding-bottom:13px;border-bottom:1px solid var(--line)}
+.emp-profile-dialog>header h2{font-size:19px}
+.emp-profile-hero{display:flex;align-items:center;gap:15px;padding:17px 0;border-bottom:1px solid var(--line)}
+.emp-profile-avatar{display:grid;place-items:center;width:64px;height:64px;flex:none;border-radius:50%;background:var(--accent);color:var(--bg);font:700 22px Manrope,sans-serif}
+.emp-profile-hero h3{margin:0;color:var(--text);font:700 21px Manrope,sans-serif;overflow-wrap:anywhere}
+.emp-profile-hero p{margin:5px 0 9px;color:var(--muted);font-size:14px}
+.emp-profile-hero .emp-status{font-size:12px;padding:5px 10px}
+.emp-profile-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:13px 0 18px}
+.emp-profile-grid div{padding:9px 10px;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+.emp-profile-grid dt{font-size:11px;text-transform:uppercase;letter-spacing:.35px}
+.emp-profile-grid dd{font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.emp-profile-assignment-summary>h3,.emp-profile-assignment-details>h3{margin:17px 0 11px;color:var(--text);font:700 16px Manrope,sans-serif}
+.emp-profile-count-group{margin:0 0 15px}
+.emp-profile-count-group h4,.emp-profile-asset-group h4{display:flex;align-items:center;gap:8px;margin:0 0 9px;padding-bottom:7px;border-bottom:1px dashed var(--line);color:var(--accent);font:700 12px 'DM Sans',sans-serif;letter-spacing:.55px;text-transform:uppercase}
+.emp-profile-count-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.emp-profile-count-grid article{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.emp-profile-count-grid article span{color:var(--muted);font-size:12px}
+.emp-profile-count-grid article b,.emp-profile-asset-group h4 span{display:grid;place-items:center;min-width:27px;min-height:25px;padding:3px 8px;border-radius:20px;background:var(--soft);color:var(--accent);font-size:13px;font-variant-numeric:tabular-nums}
+.emp-profile-future-note,.emp-profile-empty{margin:7px 0;color:var(--muted);font-size:12px;line-height:1.5}
+.emp-profile-asset-group{margin:14px 0}
+.emp-profile-asset-group h4 span{font-size:11px}
+.emp-profile-asset-group ul{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.emp-profile-asset-group li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.emp-profile-asset-group li>div{min-width:0}
+.emp-profile-asset-group li b{display:block;color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.emp-profile-asset-group li small{display:block;margin-top:4px;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.emp-profile-assigned{flex:none;padding:5px 9px;border-radius:20px;background:rgba(74,190,126,.14);color:#4abe7e;font-size:11px;font-weight:650}
+.emp-profile-dialog>footer{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:620px){.emp-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.emp-profile-count-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.emp-profile-dialog{width:calc(100% - 14px);padding:13px}.emp-profile-grid{grid-template-columns:1fr 1fr;gap:5px}.emp-profile-hero{gap:10px}.emp-profile-avatar{width:50px;height:50px;font-size:18px}.emp-profile-hero h3{font-size:17px}}
+/*-------------- End of the code ------------------------------*/
+
