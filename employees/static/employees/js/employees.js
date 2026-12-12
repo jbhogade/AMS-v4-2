@@ -1,90 +1,357 @@
-/*============== Start Code for browser-only Employee workflows ==============*/
+/*============== Start Code for Employee Master browser preview ==============*/
 (() => {
   "use strict";
-  // This module owns employee preview actions; it never sends records to Django.
-  const KEY = "ams-employees-preview-v2";
+  // Employee records are kept in this browser only; this script makes no network or database requests.
+  const STORAGE_KEY = "ams-employee-master-v3";
   const seed = JSON.parse(document.querySelector("#employee-preview-data").textContent);
-  let state = seed;
-  try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && Array.isArray(saved.employees)) state = saved; } catch (_) { /* Seed remains available if browser storage is blocked. */ }
-  state.exit_records ||= []; state.assets ||= []; state.departments ||= []; state.designations ||= []; state.sites ||= []; state.lookupShortNames ||= {department:{},designation:{},site:{}};
-  const $ = (selector, root=document) => root.querySelector(selector);
-  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const formDialog=$("#employee-dialog"), profileDialog=$("#profile-dialog"), actionDialog=$("#action-dialog"), form=$("#employee-form");
-  let editingId=null, activeAction=null, sort={key:"name",direction:1};
-  // Return a person record by company employee ID.
-  const employee = id => state.employees.find(item => item.id===id);
-  // Calculate direct and team held items from the preview inventory.
-  function holdings(person, team=false){
-    const direct=state.assets.filter(a=>a.assigned_to===person.id && !a.assigned_to_subordinate);
-    if(!team)return direct;
-    const subordinateIds=state.employees.filter(e=>e.status==="Active"&&e.manager_id===person.id).map(e=>e.id);
-    return state.assets.filter(a=>a.assigned_to_subordinate===person.id || (a.assigned_to && subordinateIds.includes(a.assigned_to)));
+  const fields = ["id", "name", "department", "designation", "site", "manager_name", "manager_id", "contact", "email", "status"];
+  const labels = ["Employee ID (Legacy)", "Employee Name", "Department", "Designation", "Site/Location", "Reports To Manager Name", "Manager Id", "Contact", "Email", "Status"];
+  // Add a visible marker to required columns in downloadable templates; the importer normalizes punctuation.
+  const templateLabels = labels.map((label, index) => index < 4 ? `${label} *` : label);
+  const $ = selector => document.querySelector(selector);
+  const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[char]));
+  const normalize = record => ({id:String(record.id ?? record.emp_id ?? ""),name:String(record.name ?? ""),department:String(record.department ?? ""),designation:String(record.designation ?? ""),site:String(record.site ?? ""),manager_name:String(record.manager_name ?? record.manager ?? record.reportsTo ?? ""),manager_id:String(record.manager_id ?? record.managerId ?? ""),contact:String(record.contact ?? ""),email:String(record.email ?? ""),status:String(record.status || "Active")});
+  let employees = seed.employees.map(normalize), editingId = null, selectedManagerId = "", sort = {field:"id", direction:1};
+  // Browser-local lifecycle records support the Employee Actions menu without a database.
+  let assetRecords = [], exitReports = {};
+  let departmentOptions = [...new Set(employees.map(row => row.department).filter(Boolean))];
+  let designationOptions = [...new Set(employees.map(row => row.designation).filter(Boolean))];
+  let siteOptions = [...new Set(employees.map(row => row.site).filter(Boolean))];
+  let lookupShortNames = {department:{}, designation:{}, site:{}};
+  const form = $("#employee-form"), formDialog = $("#employee-dialog"), profileDialog = $("#profile-dialog");
+  // Load this version of browser data, or migrate records from the previous Employee preview key.
+  try {
+    const current = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const previous = JSON.parse(localStorage.getItem("ams-employees-preview-v2") || "null");
+    if (current && Array.isArray(current.employees)) { employees = current.employees.map(normalize); departmentOptions = Array.isArray(current.departments) ? current.departments : [...new Set(employees.map(row => row.department).filter(Boolean))]; designationOptions = Array.isArray(current.designations) ? current.designations : [...new Set(employees.map(row => row.designation).filter(Boolean))]; siteOptions = Array.isArray(current.sites) ? current.sites : [...new Set(employees.map(row => row.site).filter(Boolean))]; lookupShortNames = current.lookupShortNames && typeof current.lookupShortNames === "object" ? current.lookupShortNames : lookupShortNames; assetRecords = Array.isArray(current.assetRecords) ? current.assetRecords : []; exitReports = current.exitReports && typeof current.exitReports === "object" ? current.exitReports : {}; }
+    else if (previous && Array.isArray(previous.employees)) employees = previous.employees.map(normalize);
+    else { const legacy = JSON.parse(localStorage.getItem("ams-employees-preview-v1") || "null"); if (Array.isArray(legacy)) employees = legacy.map(normalize); }
+  } catch (_) { /* Keep the Django supplied illustrative records if local browser data cannot be read. */ }
+  departmentOptions = [...new Set([...departmentOptions, ...employees.map(row => row.department).filter(Boolean)])];
+  designationOptions = [...new Set([...designationOptions, ...employees.map(row => row.designation).filter(Boolean)])];
+  siteOptions = [...new Set([...siteOptions, ...employees.map(row => row.site).filter(Boolean)])];
+  // Persist and repaint the browser-only Employee Master records.
+  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({employees, departments:departmentOptions, designations:designationOptions, sites:siteOptions, lookupShortNames, assetRecords, exitReports})); } catch (_) { alert("Browser storage is unavailable; changes may not survive refresh."); } render(); }
+  // Recalculate the page summary values from current employee records.
+  function renderStats() {
+    $("#count-total").textContent = employees.length;
+    $("#count-active").textContent = employees.filter(row => row.status === "Active").length;
+    $("#count-other").textContent = employees.filter(row => row.status !== "Active").length;
+    $("#count-sites").textContent = new Set(employees.map(row => row.site.trim()).filter(Boolean)).size;
   }
-  // Save all preview workflows locally and repaint the report.
-  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(_){alert("Browser storage is unavailable; this update may not survive refresh.");}render();}
-  // Update the four directory summary cards.
-  function stats(){$("#count-total").textContent=state.employees.length;$("#count-active").textContent=state.employees.filter(e=>e.status==="Active").length;$("#count-exited").textContent=state.employees.filter(e=>e.status==="Exited").length;$("#count-assets").textContent=state.assets.filter(a=>a.assigned_to).length;}
-  // Populate lookup suggestions using current sample and user-added values.
-  function lookups(){ $("#department-options").innerHTML=state.departments.map(x=>`<option value="${esc(x.name)}"></option>`).join("");$("#designation-options").innerHTML=state.designations.map(x=>`<option value="${esc(x)}"></option>`).join("");$("#site-options").innerHTML=[...new Set([...state.sites,...state.employees.map(e=>e.site).filter(Boolean)])].map(x=>`<option value="${esc(x)}"></option>`).join(""); }
-  // Draw filtered, sortable records while preserving readable wrapped columns.
-  function render(){stats();lookups();const query=$("#employee-search").value.trim().toLowerCase(), site=$("#site-filter").value,status=$("#status-filter").value;
-    const cols=[...document.querySelectorAll("[data-column-filter]")].map(x=>[x.dataset.columnFilter,x.value.trim().toLowerCase()]);
-    let list=state.employees.filter(e=>{const all=Object.values(e).join(" ").toLowerCase();return (!query||all.includes(query))&&(!site||e.site===site)&&(!status||e.status===status)&&cols.every(([k,v])=>!v||String(k==="owned"?holdings(e).length:e[k]||"").toLowerCase().includes(v));});
-    list.sort((a,b)=>String(sort.key==="owned"?holdings(a).length:a[sort.key]||"").localeCompare(String(sort.key==="owned"?holdings(b).length:b[sort.key]||""),undefined,{numeric:true})*sort.direction);
-    $("#employee-results").textContent=`Showing ${list.length} of ${state.employees.length}`;
-    $("#employee-rows").innerHTML=list.length?list.map(e=>{const initials=e.name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();return `<tr><td>${esc(e.id)}</td><td><div class="emp-person"><i class="emp-avatar">${esc(initials)}</i><span><b>${esc(e.name)}</b></span></div></td><td>${esc(e.department)}</td><td>${esc(e.designation)}</td><td>${esc(e.site||"—")}</td><td>${esc(e.manager_name||e.manager||"—")}</td><td>${esc(e.manager_id||e.managerId||"—")}</td><td>${esc(e.contact||"—")}</td><td>${esc(e.email||"—")}</td><td class="emp-count">${holdings(e).length}</td><td class="emp-count">${holdings(e,true).length}</td><td><span class="emp-status ${e.status==="Active"?"":"exited"}">${esc(e.status)}</span></td><td><div class="emp-row-actions"><button data-view="${esc(e.id)}">View</button><button data-edit="${esc(e.id)}">Edit</button><button data-action="${esc(e.id)}">More</button></div></td></tr>`;}).join(""):'<tr><td colspan="13" class="emp-empty">No employees match these filters.</td></tr>';
+  // Populate editable list suggestions from employee preview values.
+  function renderLookups() {
+    const options = (values) => [...new Set(values.map(value => value.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)).map(value => `<option value="${escapeHtml(value)}"></option>`).join("");
+    $("#department-options").innerHTML = options(departmentOptions);
+    $("#designation-options").innerHTML = options(designationOptions);
+    $("#site-options").innerHTML = options(siteOptions);
   }
-  // Open the Employee Master form in add or edit mode, retaining the advanced profile workflows.
-  function addEmployee(){editingId=null;form.reset();form.elements.id.disabled=false;form.elements.status.value="Active";$("#emp-status-section").hidden=true;form.elements.status.required=false;$("#dialog-title").textContent="Add employee";$("#form-error").classList.remove("visible");document.querySelectorAll("[data-lookup-editor]").forEach(x=>x.hidden=true);formDialog.showModal();}
-  function editEmployee(id){const e=employee(id);if(!e)return;editingId=id;form.reset();["id","name","department","designation","site","contact","email"].forEach(k=>form.elements[k].value=e[k]||"");form.elements.manager_name.value=e.manager_name||e.manager||"";form.elements.managerId.value=e.manager_id||e.managerId||"";form.elements.status.value=e.status||"Active";form.elements.id.disabled=false;form.elements.status.required=true;$("#emp-status-section").hidden=false;$("#dialog-title").textContent="Edit employee";$("#form-error").classList.remove("visible");formDialog.showModal();}
-  // Validate the new Employee Master fields while retaining employee holdings and exit data.
-  form.addEventListener("submit",event=>{event.preventDefault();const d=new FormData(form),id=String(d.get("id")||"").trim(),name=String(d.get("name")||"").trim(),department=String(d.get("department")||"").trim(),designation=String(d.get("designation")||"").trim(),box=$("#form-error");if(!id||!name||!department||!designation){box.textContent="Employee ID (Legacy), Employee Name, Department, and Designation are required.";box.classList.add("visible");return;}if(state.employees.some(e=>e.id.toLowerCase()===id.toLowerCase()&&e.id!==editingId)){box.textContent="Employee ID already exists.";box.classList.add("visible");return;}const prior=editingId?employee(editingId):{};const managerName=String(d.get("manager_name")||"").trim(),managerId=String(d.get("managerId")||"").trim();const record={...prior,id,name,department,designation,site:String(d.get("site")||"").trim(),manager_name:managerName,manager:managerName,manager_id:managerId,managerId,contact:String(d.get("contact")||"").trim(),email:String(d.get("email")||"").trim(),status:editingId?String(d.get("status")||"Active"):"Active"};if(editingId)Object.assign(employee(editingId),record);else state.employees.unshift(record);if(!state.departments.some(x=>x.name.toLowerCase()===department.toLowerCase()))state.departments.push({name:department,short:(state.lookupShortNames.department[department]||department.split(/\\s+/).map(x=>x[0]).join("").slice(0,5).toUpperCase())});if(!state.designations.some(x=>x.toLowerCase()===designation.toLowerCase()))state.designations.push(designation);if(record.site&&!state.sites.includes(record.site))state.sites.push(record.site);persist();formDialog.close();});
-  // Show employee profile, direct/team holdings, exit history, and reports.
-  function profile(id){const e=employee(id);if(!e)return;$("#profile-name").textContent=e.name;$("#profile-status").innerHTML=`<span class="emp-status ${e.status==="Exited"?"exited":""}">${esc(e.status)}</span>`;const details=[["Employee ID",e.id],["Internal AMS ID",e.ams_id||"Assigned on import"],["Department",e.department],["Site",e.site],["Designation",e.designation],["Reports to",e.manager||employee(e.manager_id)?.name||"—"],["Manager ID",e.manager_id||"—"],["Contact",e.contact],["Email",e.email],["Exit date",e.exit_date||"—"],["Exit reason",e.exit_reason||"—"]];$("#profile-details").innerHTML=details.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v||"—")}</dd></div>`).join("");const listHtml=items=>items.length?`<ul class="emp-hold-list">${items.map(a=>`<li><b>${esc(a.id)}</b> · ${esc(a.kind)} · ${esc(a.type)} · ${esc(a.model)} <small>${esc(a.assigned_to_subordinate?`Custody for ${employee(a.assigned_to_subordinate)?.name||"team"}`:a.status)}</small></li>`).join("")}</ul>`:'<p class="emp-muted">No holdings recorded.</p>';$("#profile-owned-list").innerHTML=listHtml(holdings(e));$("#profile-team-list").innerHTML=listHtml(holdings(e,true));profileDialog.dataset.employee=id;profileDialog.showModal();}
-  // Open a multi-step action form with escaped content.
-  function action(id,type){activeAction={id,type};const e=employee(id),box=$("#action-content");$("#action-title").textContent=({assign:"Assign holding",reassign:"Reassign holding",exit:"Employee exit and handover",reactivate:"Reactivate employee",issue:"Assign report / issue form",handover:"Exit report / handover form"})[type];$("#action-submit").textContent=({assign:"Assign",reassign:"Reassign",exit:"Complete exit",reactivate:"Reactivate",issue:"Print report",handover:"Print handover"})[type];
-    const available=state.assets.filter(a=>!a.assigned_to||a.assigned_to===id), assigned=holdings(e), active=state.employees.filter(x=>x.status==="Active"&&x.id!==id);
-    if(type==="assign")box.innerHTML=`<label>In-store holding<select name="asset" required>${state.assets.filter(a=>!a.assigned_to).map(a=>`<option value="${esc(a.id)}">${esc(a.id)} · ${esc(a.kind)} · ${esc(a.model)}</option>`).join("")}</select></label><label>Assignment date<input name="date" type="date" value="${new Date().toISOString().slice(0,10)}" required></label>`;
-    if(type==="reassign")box.innerHTML=`<label>Employee holding<select name="asset">${assigned.map(a=>`<option value="${esc(a.id)}">${esc(a.id)} · ${esc(a.model)}</option>`).join("")}</select></label><label>New employee<select name="target">${active.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.id)}</option>`).join("")}</select></label><label>Assignment date<input name="date" type="date" value="${new Date().toISOString().slice(0,10)}"></label>`;
-    if(type==="exit")box.innerHTML=`<p>Employee: <b>${esc(e.name)} (${esc(e.id)})</b></p><label>Exit date<input name="date" type="date" value="${new Date().toISOString().slice(0,10)}" required></label><label>Exit reason<textarea name="reason" required></textarea></label><h3>Direct holdings and accessories</h3>${assigned.length?assigned.map(a=>`<fieldset><legend>${esc(a.id)} · ${esc(a.kind)} · ${esc(a.model)}</legend><label>Disposition<select name="disposition-${esc(a.id)}"><option value="return">Return to store</option><option value="transfer">Give to active employee</option></select></label><label>Transfer to<select name="target-${esc(a.id)}"><option value="">Select active employee if transferring</option>${active.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.id)}</option>`).join("")}</select></label><div>${(a.accessories||[]).map((v,i)=>`<label class="emp-check"><input type="checkbox" name="accessory-${esc(a.id)}-${i}" checked> ${esc(v)} received</label>`).join("")}</div></fieldset>`).join(""):'<p>No direct holdings.</p>'}<h3>Team and access checklist</h3><label>New reports-to / team incharge<select name="teamManager"><option value="">Keep existing reporting lines</option>${active.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>${state.facilities.map(f=>`<div class="emp-facility"><b>${esc(f.label)}</b><label><input type="radio" name="facility-${esc(f.key)}" value="revoke" checked> Revoke</label><label><input type="radio" name="facility-${esc(f.key)}" value="na"> N/A</label></div>`).join("")}<label>Handover remarks<textarea name="remarks"></textarea></label>`;
-    if(type==="reactivate")box.innerHTML=`<p>Reactivate <b>${esc(e.name)}</b>? Existing exit history will be retained.</p><label>Reactivation date<input name="date" type="date" value="${new Date().toISOString().slice(0,10)}"></label><label>Remarks<textarea name="remarks"></textarea></label>`;
-    if(type==="issue")box.innerHTML=`<p>Choose holdings to include in the print-ready assignment report.</p><label>Scope<select name="scope"><option value="direct">Direct employee holdings</option><option value="direct-team">Direct and team holdings</option><option value="team">Team holdings only</option></select></label>`;
-    if(type==="handover")box.innerHTML=`<p>Print the saved employee exit and handover snapshot.</p><p>${e.exit_record?`Exit date ${esc(e.exit_record.date)} · ${esc(e.exit_record.reason)}`:"No saved exit snapshot is available."}</p>`;
-    actionDialog.showModal(); }
-  // Persist asset assignment, reassignment, exit snapshots, and reactivation details.
-  $("#action-form").addEventListener("submit",event=>{event.preventDefault();const d=new FormData(event.currentTarget),{id,type}=activeAction,e=employee(id);if(type==="assign"||type==="reassign"){const asset=state.assets.find(a=>a.id===d.get("asset"));if(!asset){alert("Select an available holding.");return;}const target=type==="assign"?e:employee(String(d.get("target")));if(!target)return;asset.assigned_to=target.id;asset.assigned_to_subordinate="";asset.status="Assigned";asset.assigned_date=d.get("date");asset.history||=[];asset.history.push({date:d.get("date"),action:type,to:target.id});}
-    if(type==="exit"){const reason=String(d.get("reason")||"").trim();if(!reason){alert("Enter an exit reason.");return;}const records=[];holdings(e).forEach(a=>{const transfer=d.get(`disposition-${a.id}`)==="transfer",target=String(d.get(`target-${a.id}`)||"");if(transfer&&!employee(target)){alert(`Choose an active employee for ${a.id}, or return it to store.`);throw new Error("handover-validation");}const accessories=(a.accessories||[]).map((name,i)=>({name,received:d.has(`accessory-${a.id}-${i}`)}));records.push({asset_id:a.id,kind:a.kind,model:a.model,disposition:transfer?"Transferred":"Returned to store",target:transfer?target:"",accessories});if(transfer){a.assigned_to=target;a.status="Assigned";a.assigned_date=d.get("date");}else{a.assigned_to="";a.assigned_to_subordinate="";a.status="In Store";}a.history||=[];a.history.push({date:d.get("date"),action:"Employee exit",from:id,disposition:transfer?target:"In Store"});});const manager=String(d.get("teamManager")||"");if(manager)state.employees.filter(x=>x.manager_id===id).forEach(x=>{x.manager_id=manager;x.manager=employee(manager)?.name||"";});const facilities=state.facilities.map(f=>({label:f.label,status:d.get(`facility-${f.key}`)==="na"?"N/A":"Revocation requested"}));e.exit_record={date:d.get("date"),reason,remarks:d.get("remarks"),holdings:records,facilities};e.exit_date=d.get("date");e.exit_reason=reason;e.status="Exited";state.exit_records.push({employee_id:id,...e.exit_record});}
-    if(type==="reactivate"){if(e.status!=="Exited"||!e.exit_record){alert("Reactivation is available for exited records with a saved exit snapshot.");return;}e.status="Active";e.reactivated_date=d.get("date");e.reactivation_remarks=d.get("remarks")||"";}
-    if(type==="issue"){const scope=String(d.get("scope"));let list=scope==="direct"?holdings(e):scope==="team"?holdings(e,true):[...new Map([...holdings(e),...holdings(e,true)].map(a=>[a.id,a])).values()];printReport(`Asset Issue Form — ${e.name}`,`<p>Employee ID: ${esc(e.id)} · Department: ${esc(e.department)} · Site: ${esc(e.site)}</p>${assetTable(list)}`);actionDialog.close();return;}
-    if(type==="handover"){if(!e.exit_record){alert("No saved exit snapshot to print.");return;}const x=e.exit_record;printReport(`Exit Handover — ${e.name}`,`<p>${esc(e.id)} · Exit date ${esc(x.date)} · Reason: ${esc(x.reason)}</p><p>Remarks: ${esc(x.remarks||"—")}</p>${assetTable(x.holdings.map(a=>({id:a.asset_id,kind:a.kind,model:a.model,status:a.disposition+ (a.target?` to ${employee(a.target)?.name||a.target}`:"")})))}<h3>Facilities access</h3><ul>${x.facilities.map(f=>`<li>${esc(f.label)} — ${esc(f.status)}</li>`).join("")}</ul>`);actionDialog.close();return;}
-    persist();actionDialog.close();});
-  // Render a print-friendly holdings table used by assignment and exit reports.
-  function assetTable(list){return `<table><thead><tr><th>Reference</th><th>Type</th><th>Description</th><th>Status</th></tr></thead><tbody>${list.map(a=>`<tr><td>${esc(a.id)}</td><td>${esc(a.kind)}</td><td>${esc(a.model)}</td><td>${esc(a.status)}</td></tr>`).join("")}</tbody></table>`;}
-  // Open a short report in a print window without uploading data.
-  function printReport(title,body){const w=window.open("","_blank","width=900,height=700");if(!w){alert("Allow pop-ups to print this report.");return;}w.document.write(`<!doctype html><title>${esc(title)}</title><h1>${esc(title)}</h1>${body}<script>window.print()<\/script>`);w.document.close();}
-  // Download employee data as CSV.
-  function csvDownload(rows,name){const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n"),url=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
-  const headers=["Employee ID (Legacy)","Employee Name","Department","Designation","Site/Location","Reports To Manager Name","Manager Id","Contact","Email","Status"]; const templateHeaders=headers.map((x,i)=>i<4?`${x} *`:x);
-  // Export employee master data in the documented import template shape.
-  function exportRows(){return [headers,...state.employees.map(e=>[e.id,e.name,e.department,e.designation,e.site,e.manager_name||e.manager,e.manager_id||e.managerId,e.contact,e.email,e.status])];}
-  // Decode CSV using quote-aware simple parser and import with duplicate row feedback.
-  function parseCsv(text){const out=[];let row=[],cell="",quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=!quoted;else if(c===","&&!quoted){row.push(cell);cell="";}else if((c==="\n"||c==="\r")&&!quoted){row.push(cell);if(row.some(x=>x.trim()))out.push(row);row=[];cell="";if(c==="\r"&&text[i+1]==="\n")i++;}else cell+=c;}row.push(cell);if(row.some(x=>x.trim()))out.push(row);return out;}
-  // Import template-compatible employee rows; preserve assignment and exit fields on existing people.
-  function importRows(matrix){if(!matrix.length)return;const norm=x=>String(x||"").replace(/^\\uFEFF/,"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");const header=matrix[0].map(norm),idx=(...names)=>names.map(norm).map(n=>header.indexOf(n)).find(i=>i>=0)??-1,fields={id:idx("Employee ID (Legacy)","empId","employeeId","id"),name:idx("Employee Name","name","fullName"),department:idx("Department","dept"),designation:idx("Designation"),site:idx("Site/Location","site"),reports:idx("Reports To Manager Name","reportsTo","manager","managerName"),managerId:idx("Manager Id","managerId"),contact:idx("Contact","phone"),email:idx("Email","email"),status:idx("Status","status")};const errors=[],valid=[],seen=new Set();if(fields.id<0||fields.name<0||fields.department<0||fields.designation<0){alert("Required columns: Employee ID (Legacy), Employee Name, Department, and Designation. Download the template for headings.");return;}matrix.slice(1).forEach((r,i)=>{const val=k=>fields[k]<0?"":String(r[fields[k]]??"").trim(),id=val("id"),name=val("name"),department=val("department"),designation=val("designation"),row=i+2;if(!id||!name||!department||!designation){errors.push({row,message:"A required Employee ID, Employee Name, Department, or Designation is missing."});return;}if(seen.has(id.toLowerCase())){errors.push({row,message:"Duplicate Employee ID in this file."});return;}seen.add(id.toLowerCase());const rawStatus=val("status");valid.push({row,id,name,department,designation,site:val("site"),managerName:val("reports"),managerId:val("managerId"),contact:val("contact"),email:val("email"),status:["active","inactive","exited"].includes(rawStatus.toLowerCase())?rawStatus[0].toUpperCase()+rawStatus.slice(1).toLowerCase():"Active"});});valid.forEach(r=>{let e=employee(r.id);if(!e){e={id:r.id};state.employees.push(e);}Object.assign(e,{id:r.id,name:r.name,department:r.department,designation:r.designation,site:r.site,manager_name:r.managerName,manager:r.managerName,manager_id:r.managerId,managerId:r.managerId,contact:r.contact,email:r.email,status:r.status});if(!state.departments.some(x=>x.name.toLowerCase()===r.department.toLowerCase()))state.departments.push({name:r.department,short:r.department.split(/\\s+/).map(x=>x[0]).join("").slice(0,5).toUpperCase()});if(!state.designations.some(x=>x.toLowerCase()===r.designation.toLowerCase()))state.designations.push(r.designation);if(r.site&&!state.sites.includes(r.site))state.sites.push(r.site);});persist();const box=$("#import-report-content");box.innerHTML=`<p>Imported or updated ${valid.length} employee record(s). ${errors.length} row(s) need attention.</p>${errors.length?`<ul>${errors.map(x=>`<li>Row ${x.row}: ${esc(x.message)}</li>`).join("")}</ul>`:'<p>No row errors.</p>'}`;$("#import-report-dialog").showModal();}
-  // Add a reusable lookup name and its required 2–5 character short form.
-  function saveLookup(kind){const editor=document.querySelector(`[data-lookup-editor="${kind}"]`),name=editor.querySelector("[data-lookup-value]").value.trim(),short=editor.querySelector("[data-lookup-short]").value.trim().toUpperCase(),error=$(`[data-lookup-error="${kind}"]`);if(!name){error.textContent="Enter the full name.";return;}if(!/^[A-Z0-9]{2,5}$/.test(short)){error.textContent="Short Name must be 2–5 letters or numbers.";return;}const list=kind==="department"?state.departments:kind==="designation"?state.designations:state.sites;const existing=kind==="department"?list.find(x=>x.name.toLowerCase()===name.toLowerCase())?.name:list.find(x=>x.toLowerCase()===name.toLowerCase());const selected=existing||name;state.lookupShortNames[kind]||={};const duplicate=(kind==="department"&&list.some(x=>x.short&&x.short.toUpperCase()===short&&x.name.toLowerCase()!==selected.toLowerCase()))||Object.entries(state.lookupShortNames[kind]).some(([n,s])=>s.toUpperCase()===short&&n.toLowerCase()!==selected.toLowerCase());if(duplicate){error.textContent="This Short Name is already used.";return;}if(!existing){if(kind==="department")list.push({name,short});else list.push(name);}if(kind==="department"){const row=list.find(x=>x.name.toLowerCase()===selected.toLowerCase());if(row)row.short=short;}state.lookupShortNames[kind][selected]=short;form.elements[kind].value=selected;editor.hidden=true;editor.querySelectorAll("input").forEach(i=>i.value="");error.textContent="";persist();form.elements[kind].focus();}
-  // Register toolbar, row, sorting, filter, and dialog controls.
-  $("#add-employee").addEventListener("click",addEmployee); document.querySelectorAll("[data-add-lookup]").forEach(b=>b.addEventListener("click",()=>{const ed=document.querySelector(`[data-lookup-editor="${b.dataset.addLookup}"]`);ed.hidden=false;ed.querySelector("[data-lookup-value]").focus();})); document.querySelectorAll("[data-cancel-lookup]").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.cancelLookup,ed=document.querySelector(`[data-lookup-editor="${k}"]`);ed.hidden=true;ed.querySelectorAll("input").forEach(i=>i.value="");$(`[data-lookup-error="${k}"]`).textContent="";})); document.querySelectorAll("[data-save-lookup]").forEach(b=>b.addEventListener("click",()=>saveLookup(b.dataset.saveLookup)));$("#employee-search").addEventListener("input",render);$("#site-filter").addEventListener("change",render);$("#status-filter").addEventListener("change",render);document.querySelectorAll("[data-column-filter]").forEach(x=>x.addEventListener("input",render));document.querySelectorAll("[data-sort]").forEach(x=>x.addEventListener("click",()=>{const key=x.dataset.sort;sort={key,direction:sort.key===key?-sort.direction:1};render();}));$("#clear-filters").addEventListener("click",()=>{$("#employee-search").value="";$("#site-filter").value="";$("#status-filter").value="";document.querySelectorAll("[data-column-filter]").forEach(x=>x.value="");render();});
-  $("#employee-rows").addEventListener("click",event=>{const b=event.target.closest("button");if(!b)return;if(b.dataset.view)profile(b.dataset.view);if(b.dataset.edit)editEmployee(b.dataset.edit);if(b.dataset.action){const e=employee(b.dataset.action),opts=["assign","reassign","issue",e.status==="Exited"?"reactivate":"exit",...(e.exit_record?["handover"]:[])],choice=prompt(`Actions for ${e.name}:\n${opts.map((x,i)=>`${i+1}. ${x}`).join("\n")}\nEnter action name or number`);const type=opts[Number(choice)-1]||choice;if(opts.includes(type))action(e.id,type);}});
-  document.querySelectorAll("[data-close-dialog]").forEach(b=>b.addEventListener("click",()=>formDialog.close()));document.querySelectorAll("[data-close-profile]").forEach(b=>b.addEventListener("click",()=>profileDialog.close()));document.querySelectorAll("[data-close-action]").forEach(b=>b.addEventListener("click",()=>actionDialog.close()));document.querySelectorAll("[data-close-import-report]").forEach(b=>b.addEventListener("click",()=>$("#import-report-dialog").close()));
-  $("#profile-report").addEventListener("click",()=>{const e=employee(profileDialog.dataset.employee);printReport(`Employee Profile — ${e.name}`,`<p>${esc(e.id)} · ${esc(e.department)} · ${esc(e.designation)} · ${esc(e.site)}</p><p>${esc(e.email)} · ${esc(e.contact)}</p>${assetTable([...holdings(e),...holdings(e,true)])}`);});
-  // Download templates with starred required headings and a separate Excel field guide.
-  function workbookType(ext){return ext==="xls"?"biff8":ext;}
-  function downloadWorkbook(sheets,filename,ext){if(!window.XLSX){alert("Excel support is unavailable. Choose CSV.");return;}const wb=XLSX.utils.book_new();sheets.forEach(s=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s.rows),s.name));XLSX.writeFile(wb,filename,{bookType:workbookType(ext)});}
-  $("#template-employees").addEventListener("click",()=>{const ext=$("#template-format").value;if(ext==="csv"){csvDownload([templateHeaders],"employee-master-template.csv");return;}const guide=[["Employee Master template guide"],["Asterisk (*) marks a required column; fill these fields first."],["Required: Employee ID (Legacy), Employee Name, Department, and Designation."],["Optional: Site/Location, Reports To Manager Name, Manager Id, Contact, Email, Status."],["Blank or missing Status defaults to Active. Keep Employee Master as the first worksheet."]];downloadWorkbook([{name:"Employee Master",rows:[templateHeaders]},{name:"Read Me",rows:guide}],`employee-master-template.${ext}`,ext);});
-  $("#export-employees").addEventListener("click",()=>{const ext=$("#export-format").value;if(ext==="csv"){csvDownload(exportRows(),"employee-master-export.csv");return;}downloadWorkbook([{name:"Employee Master",rows:exportRows()}],`employee-master-export.${ext}`,ext);});
-  $("#import-employees").addEventListener("change",async event=>{const file=event.target.files[0];if(!file)return;try{let matrix;if(/\.csv$/i.test(file.name))matrix=parseCsv(await file.text());else if(window.XLSX){const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});matrix=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});}else throw new Error("Excel import library is not loaded; use CSV.");importRows(matrix);}catch(error){alert(error.message);}finally{event.target.value="";}});
+  // Render the manager search and alphabetized results inside the single reporting-manager dropdown.
+  function renderManagerOptions(searchText="", selectedId=selectedManagerId) {
+    const query = searchText.trim().toLowerCase();
+    const nameMatches = employees.filter(row => row.name.toLowerCase() === String(form.elements.manager_name.value).toLowerCase());
+    const current = employees.find(row => row.id.toLowerCase() === String(selectedId).toLowerCase()) || (nameMatches.length === 1 ? nameMatches[0] : null);
+    const candidates = employees.filter(row => row.id !== editingId && (row.status === "Active" || row.id === current?.id)).sort((a,b) => a.name.localeCompare(b.name, undefined, {sensitivity:"base"}) || a.id.localeCompare(b.id, undefined, {numeric:true}));
+    const matches = candidates.filter(row => !query || `${row.name} ${row.id}`.toLowerCase().includes(query));
+    const selected = candidates.find(row => row.id === selectedId);
+    const visible = selected && !matches.some(row => row.id === selected.id) ? [...matches, selected].sort((a,b) => a.name.localeCompare(b.name, undefined, {sensitivity:"base"}) || a.id.localeCompare(b.id, undefined, {numeric:true})) : matches;
+    selectedManagerId = selected?.id || selectedId || "";
+    $("#manager-options").innerHTML = `<button type="button" class="emp-manager-option ${selected?"":"selected"}" role="option" aria-selected="${selected?"false":"true"}" data-manager-id="">(None - top level)</button>` + visible.map(row => `<button type="button" class="emp-manager-option ${row.id===selected?.id?"selected":""}" role="option" aria-selected="${row.id===selected?.id}" data-manager-id="${escapeHtml(row.id)}">${escapeHtml(row.name)} <small>${escapeHtml(row.id)}</small></button>`).join("");
+    $("#manager-picker-toggle").textContent = selected ? `${selected.name} · ${selected.id}` : (form.elements.manager_name.value || "Choose reporting manager");
+  }
+  $("#manager-picker-toggle").addEventListener("click", () => {
+    const menu = $("#manager-picker-menu"), opening = menu.hidden;
+    menu.hidden = !opening; $("#manager-picker-toggle").setAttribute("aria-expanded", String(opening));
+    if (opening) { $("#manager-search").value = ""; renderManagerOptions("", selectedManagerId); $("#manager-search").focus(); }
+  });
+  $("#manager-search").addEventListener("input", event => renderManagerOptions(event.target.value, selectedManagerId));
+  $("#manager-options").addEventListener("click", event => {
+    const option = event.target.closest("[data-manager-id]"); if (!option) return;
+    selectedManagerId = option.dataset.managerId;
+    const manager = employees.find(row => row.id === selectedManagerId);
+    form.elements.manager_name.value = manager?.name || "";
+    form.elements.manager_id.value = manager?.id || "";
+    $("#manager-picker-menu").hidden = true; $("#manager-picker-toggle").setAttribute("aria-expanded", "false");
+    $("#manager-search").value = ""; renderManagerOptions("", selectedManagerId);
+  });
+  $("#manager-picker").addEventListener("keydown", event => {
+    if (event.key === "Escape") { $("#manager-picker-menu").hidden = true; $("#manager-picker-toggle").setAttribute("aria-expanded", "false"); $("#manager-picker-toggle").focus(); }
+  });
+  document.addEventListener("click", event => {
+    if (!$("#manager-picker").contains(event.target)) { $("#manager-picker-menu").hidden = true; $("#manager-picker-toggle").setAttribute("aria-expanded", "false"); }
+  });  // Render the employee master table with text search, field filters, and column sorting.
+  //============== Start Code for Own and Team assignment counts ==============
+  // Count direct asset records now; extend this array with mobile, SIM, and other assignment stores when those pages are built.
+  function getAssignmentCounts(employee) {
+    const ownId = employee.id.toLowerCase();
+    const ownAssets = assetRecords.filter(record => String(record.employee_id || "").toLowerCase() === ownId);
+    const teamIds = new Set();
+    const managerIdFor = report => {
+      const byId = employees.find(candidate => candidate.id.toLowerCase() === String(report.manager_id || "").toLowerCase());
+      if (byId) return byId.id.toLowerCase();
+      const byName = employees.filter(candidate => candidate.name.toLowerCase() === String(report.manager_name || "").trim().toLowerCase());
+      return byName.length === 1 ? byName[0].id.toLowerCase() : "";
+    };
+    const visitReports = managerId => employees.forEach(report => {
+      const reportId = report.id.toLowerCase();
+      if (reportId !== ownId && !teamIds.has(reportId) && managerIdFor(report) === managerId) {
+        teamIds.add(reportId);
+        visitReports(reportId);
+      }
+    });
+    visitReports(ownId);
+    const teamAssets = assetRecords.filter(record => teamIds.has(String(record.employee_id || "").toLowerCase()));
+    return {
+      owns:ownAssets.length,
+      team:teamAssets.length,
+      ownAssets,
+      teamAssets,
+      ownCategories:{Assets:ownAssets.length, Mobile:0, "SIM Card":0, Other:0},
+      teamCategories:{Assets:teamAssets.length, Mobile:0, "SIM Card":0, Other:0}
+    };
+  }
+  // Build the profile view from employee fields and available preview assignment records.
+  function openEmployeeProfile(employee) {
+    const counts = getAssignmentCounts(employee);
+    const initials = employee.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "EM";
+    $("#profile-avatar").textContent = initials;
+    $("#profile-name").textContent = employee.name;
+    $("#profile-subtitle").textContent = [employee.designation, employee.department].filter(Boolean).join(" · ") || "Employee";
+    $("#profile-status").textContent = employee.status;
+    $("#profile-status").className = `emp-status ${employee.status === "Active" ? "" : "exited"}`;
+    const profileFields = [
+      ["Employee ID", employee.id], ["Department", employee.department], ["Site / Location", employee.site],
+      ["Designation", employee.designation], ["Reports To", employee.manager_name], ["Manager ID", employee.manager_id],
+      ["Contact Number", employee.contact], ["Email ID", employee.email]
+    ];
+    $("#profile-details").innerHTML = profileFields.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || "—")}</dd></div>`).join("");
+    const countGroup = (title, categoryCounts) => `<section class="emp-profile-count-group"><h4>${escapeHtml(title)}</h4><div class="emp-profile-count-grid">${Object.entries(categoryCounts).map(([label, count]) => `<article><span>${escapeHtml(label)}</span><b>${count}</b></article>`).join("")}</div></section>`;
+    $("#profile-assignment-summary").innerHTML = `<h3>Assignment Summary</h3>${countGroup("OWN", counts.ownCategories)}${countGroup("TEAM", counts.teamCategories)}<p class="emp-profile-future-note">Mobile, SIM Card, and Other counts will populate when those assignment workflows are added.</p>`;
+    const renderAssetList = (title, records, showOwner) => `<section class="emp-profile-asset-group"><h4>${escapeHtml(title)} <span>${records.length}</span></h4>${records.length ? `<ul>${records.map(record => {
+      const owner = employees.find(person => person.id.toLowerCase() === String(record.employee_id || "").toLowerCase());
+      const title = [record.asset_id, record.asset_name].filter(Boolean).join(" · ") || "Asset details not provided";
+      const details = [record.category, record.issue_date ? `Issued ${record.issue_date}` : "", record.accessories ? `Includes ${record.accessories}` : "", record.notes].filter(Boolean).join(" · ");
+      return `<li><div><b>${escapeHtml(title)}</b>${showOwner ? `<small>Assigned to ${escapeHtml(owner?.name || record.employee_name || "Team member")}</small>` : ""}${details ? `<small>${escapeHtml(details)}</small>` : ""}</div><span class="emp-profile-assigned">Assigned</span></li>`;
+    }).join("")}</ul>` : `<p class="emp-profile-empty">No asset entries are available in this browser preview.</p>`}</section>`;
+    $("#profile-assignment-details").innerHTML = `<h3>Assignment Details</h3>${renderAssetList("Assets Owned", counts.ownAssets, false)}${renderAssetList("Assets Owned by Team", counts.teamAssets, true)}`;
+    profileDialog.showModal();
+  }
+  //============== End Code for Own and Team assignment counts ==============
+  // Render the employee master table with text search, field filters, and column sorting.
+  function render() {
+    renderStats(); renderLookups(); renderManagerOptions($("#manager-search").value, selectedManagerId);
+    const query = $("#employee-search").value.trim().toLowerCase(), site = $("#site-filter").value, status = $("#status-filter").value;
+    const visible = employees.filter(row => (!query || fields.map(key => row[key]).join(" ").toLowerCase().includes(query)) && (!site || row.site === site) && (!status || row.status === status));
+    visible.sort((a,b) => a[sort.field].localeCompare(b[sort.field], undefined, {numeric:true,sensitivity:"base"}) * sort.direction);
+    $("#employee-results").textContent = `Showing ${visible.length} of ${employees.length}`;
+    $("#employee-rows").innerHTML = visible.length ? visible.map(row => {
+      const counts = getAssignmentCounts(row);
+      return `<tr><td>${escapeHtml(row.id)}</td><td><b>${escapeHtml(row.name)}</b></td><td>${escapeHtml(row.department)}</td><td>${escapeHtml(row.designation)}</td><td>${escapeHtml(row.site || "—")}</td><td>${escapeHtml(row.manager_name || "—")}</td><td>${escapeHtml(row.manager_id || "—")}</td><td>${escapeHtml(row.contact || "—")}</td><td>${escapeHtml(row.email || "—")}</td><td class="emp-assignment-count" title="Current browser-preview asset records assigned directly to this employee">${counts.owns}</td><td class="emp-assignment-count" title="Current browser-preview asset records assigned to this employee's reporting team">${counts.team}</td><td><span class="emp-status ${row.status === "Active" ? "" : "exited"}">${escapeHtml(row.status)}</span></td><td><div class="emp-row-actions"><button type="button" class="emp-action-toggle" data-action-toggle="${escapeHtml(row.id)}" aria-haspopup="menu" aria-expanded="false">Actions <span aria-hidden="true">⌄</span></button><div class="emp-action-menu" data-action-menu="${escapeHtml(row.id)}" role="menu" hidden><button type="button" role="menuitem" data-row-action="view" data-employee-id="${escapeHtml(row.id)}">View</button><button type="button" role="menuitem" data-row-action="edit" data-employee-id="${escapeHtml(row.id)}">Edit</button>${row.status === "Exited" ? `<button type="button" role="menuitem" data-row-action="exit-report" data-employee-id="${escapeHtml(row.id)}">Exit Report (Asset Handover Form)</button>` : row.status === "Active" ? `<button type="button" role="menuitem" data-row-action="asset-report" data-employee-id="${escapeHtml(row.id)}">Asset Report (Asset Issue Form)</button><button type="button" role="menuitem" class="danger" data-row-action="exit" data-employee-id="${escapeHtml(row.id)}">Exit</button>` : `<button type="button" role="menuitem" class="danger" data-row-action="exit" data-employee-id="${escapeHtml(row.id)}">Exit</button>`}</div></div></td></tr>`;
+    }).join("") : '<tr><td colspan="13" class="emp-empty">No employee records match these filters.</td></tr>';
+    // Size the inner scroller to the table heading plus five rendered records.
+    const tableWrap = $(".emp-table-wrap"), tableHead = $(".emp-master-table thead");
+    const firstFiveRows = Array.from($("#employee-rows").rows).slice(0, 5);
+    const scrollChrome = tableWrap.offsetHeight - tableWrap.clientHeight;
+    const fiveRowHeight = tableHead.getBoundingClientRect().height + firstFiveRows.reduce((total, row) => total + row.getBoundingClientRect().height, 0) + scrollChrome + 2;
+    tableWrap.style.maxHeight = `${Math.ceil(fiveRowHeight)}px`;
+    tableWrap.scrollTop = 0;
+  }
+  // Open the master form with either blank fields or the selected employee record.
+  function openForm(id=null) {
+    editingId = id; form.reset(); $("#form-error").classList.remove("visible"); document.querySelectorAll("[data-lookup-editor]").forEach(editor => editor.hidden = true); document.querySelectorAll("[data-lookup-value], [data-lookup-short]").forEach(input => input.value = ""); document.querySelectorAll("[data-lookup-error]").forEach(error => error.textContent = "");
+    const record = id ? employees.find(row => row.id === id) : null;
+    $("#dialog-title").textContent = record ? "Edit employee" : "Add employee";
+    $("#emp-status-section").hidden = !record;
+    form.elements.status.required = Boolean(record);
+    fields.forEach(key => { if (key !== "id" && key !== "manager_name" && key !== "manager_id") form.elements[key].value = record?.[key] ?? (key === "status" ? "Active" : ""); else if (key === "id") form.elements[key].value = record?.id || ""; });
+    $("#manager-search").value = "";
+    $("#manager-picker-menu").hidden = true; $("#manager-picker-toggle").setAttribute("aria-expanded", "false");
+    selectedManagerId = "";
+    const managerNameMatches = record ? employees.filter(row => row.name.toLowerCase() === String(record.manager_name || "").toLowerCase()) : [];
+    const linkedManager = record ? employees.find(row => row.id.toLowerCase() === String(record.manager_id || "").toLowerCase()) || (managerNameMatches.length === 1 ? managerNameMatches[0] : null) : null;
+    form.elements.manager_name.value = linkedManager?.name || record?.manager_name || "";
+    form.elements.manager_id.value = linkedManager?.id || record?.manager_id || "";
+    selectedManagerId = linkedManager?.id || record?.manager_id || "";
+    renderManagerOptions("", selectedManagerId);
+    form.elements.id.disabled = false; formDialog.showModal();
+  }
+  // Save a complete, validated record; Employee ID stays user-editable and unique.
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const values = Object.fromEntries(fields.map(key => [key, String(new FormData(form).get(key) ?? "").trim()]));
+    const selectedManager = employees.find(row => row.id === selectedManagerId);
+    if (selectedManager) { values.manager_name = selectedManager.name; values.manager_id = selectedManager.id; }
+    const error = $("#form-error");
+    values.status = editingId ? values.status : "Active";
+    if (fields.slice(0,4).some(key => !values[key]) || (editingId && !values.status)) { error.textContent = "Employee ID (Legacy), Employee Name, Department, and Designation are required."; error.classList.add("visible"); return; }
+    if (employees.some(row => row.id.toLowerCase() === values.id.toLowerCase() && row.id !== editingId)) { error.textContent = "This Employee ID (Legacy) is already in the master."; error.classList.add("visible"); return; }
+    if (!departmentOptions.some(value => value.toLowerCase() === values.department.toLowerCase())) departmentOptions.push(values.department);
+    if (!designationOptions.some(value => value.toLowerCase() === values.designation.toLowerCase())) designationOptions.push(values.designation);
+    if (values.site && !siteOptions.some(value => value.toLowerCase() === values.site.toLowerCase())) siteOptions.push(values.site);
+    if (editingId) { const index = employees.findIndex(row => row.id === editingId); employees[index] = values; }
+    else employees.unshift(values);
+    sort = {field:"id", direction:1}; save(); formDialog.close();
+  });
+  // Register the employee form and inline lookup controls.
+  function downloadCsv(rows, filename) {
+    const csv = rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\ufeff", csv], {type:"text/csv;charset=utf-8"}));
+    const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
+  }
+  // Build and download an Excel workbook using the local SheetJS library.
+  function downloadWorkbook(sheets, filename, extension) {
+    if (!window.XLSX) { alert("Excel support is unavailable. Use the CSV option."); return; }
+    const workbook = XLSX.utils.book_new();
+    sheets.forEach(({name, rows}) => XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), name));
+    XLSX.writeFile(workbook, filename, {bookType:workbookType(extension)});
+  }  const exportRows = () => [labels, ...employees.map(row => fields.map(key => row[key]))];
+  // Convert a selected Excel extension to the workbook type understood by the bundled SheetJS library.
+  const workbookType = extension => extension === "xls" ? "biff8" : extension;
+  // Parse CSV including quoted commas and escaped quote characters.
+  function parseCsv(text) {
+    const rows=[]; let row=[], cell="", quoted=false;
+    for(let i=0;i<text.length;i++){const char=text[i];if(char==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++;}else if(char==='"')quoted=!quoted;else if(char===","&&!quoted){row.push(cell);cell="";}else if((char==="\n"||char==="\r")&&!quoted){row.push(cell);if(row.some(value=>value.trim()))rows.push(row);row=[];cell="";if(char==="\r"&&text[i+1]==="\n")i++;}else cell+=char;}
+    row.push(cell);if(row.some(value=>value.trim()))rows.push(row);return rows;
+  }
+  // Import CSV or Excel rows by matching the new Employee Master field labels.
+  function importRows(matrix) {
+    if (!matrix.length) return;
+    const keyOf = value => String(value || "").replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const heading = matrix[0].map(keyOf);
+    const aliases = {id:["Employee ID","employeeId","empId","emp_id"],name:["Full Name","fullName"],department:["dept"],manager_name:["Reports To","Reports To Manager","Manager Name","reportsTo","managerName","reports_to"],manager_id:["Manager ID","Manager Employee ID","managerId","manager_id","managerID"]};
+    const indices = fields.map((key,index) => { const names=[labels[index],key,...(aliases[key]||[])]; return names.map(keyOf).map(name=>heading.indexOf(name)).find(position=>position>=0) ?? -1; });
+    if (indices.slice(0,4).some(position=>position<0)) { alert("Template columns required: Employee ID (Legacy), Employee Name, Department, and Designation."); return; }
+    const seen=new Set(), errors=[], incoming=[];
+    matrix.slice(1).forEach((values,index)=>{
+      const record={}; fields.forEach((key,i)=>record[key]=indices[i]<0?"":String(values[indices[i]]??"").trim());
+      const rowNumber=index+2;
+      if(fields.slice(0,4).some(key=>!record[key])){errors.push(`Row ${rowNumber}: a required field is missing.`);return;}
+      if(seen.has(record.id.toLowerCase())){errors.push(`Row ${rowNumber}: duplicate Employee ID in this file.`);return;}
+      seen.add(record.id.toLowerCase());
+      if(!["active","inactive","exited"].includes(record.status.toLowerCase()))record.status="Active";
+      else record.status=record.status[0].toUpperCase()+record.status.slice(1).toLowerCase();
+      incoming.push(record);
+    });
+    // Upsert the whole batch before resolving references so a manager can appear after their direct reports.
+    incoming.forEach(record=>{
+      const existing=employees.findIndex(row=>row.id.toLowerCase()===record.id.toLowerCase());
+      if(existing>=0)employees[existing]=record; else employees.push(record);
+      if(!departmentOptions.some(value=>value.toLowerCase()===record.department.toLowerCase()))departmentOptions.push(record.department);
+      if(!designationOptions.some(value=>value.toLowerCase()===record.designation.toLowerCase()))designationOptions.push(record.designation);
+      if(record.site&&!siteOptions.some(value=>value.toLowerCase()===record.site.toLowerCase()))siteOptions.push(record.site);
+    });
+    // Resolve manager IDs first, then names, against the complete directory; unresolved values remain for later imports.
+    employees.forEach(person=>{
+      const referenceId=String(person.manager_id||"").trim(), referenceName=String(person.manager_name||"").trim();
+      const managerById=(referenceId&&employees.find(row=>row.id.toLowerCase()===referenceId.toLowerCase()&&row.id.toLowerCase()!==person.id.toLowerCase()))||(referenceName&&employees.find(row=>row.id.toLowerCase()===referenceName.toLowerCase()&&row.id.toLowerCase()!==person.id.toLowerCase()));
+      const managerNameMatches=referenceName?employees.filter(row=>row.name.toLowerCase()===referenceName.toLowerCase()&&row.id.toLowerCase()!==person.id.toLowerCase()):[];
+      const manager=managerById||(managerNameMatches.length===1?managerNameMatches[0]:null);
+      if(manager){person.manager_name=manager.name;person.manager_id=manager.id;}
+    });
+    // Return the directory to ascending Employee ID order after import.
+    sort = {field:"id", direction:1};
+    save();
+    $("#import-report-content").innerHTML=`<p>Imported or updated ${incoming.length} employee record(s).</p>${errors.length?`<ul>${errors.map(message=>`<li>${escapeHtml(message)}</li>`).join("")}</ul>`:"<p>No row errors.</p>"}`;
+    $("#import-report-dialog").showModal();
+  }  // Wire search, filters, sorting, employee actions, template downloads, and imports/exports.
+  $("#add-employee").addEventListener("click",()=>openForm());
+  // Add reusable department, designation, or site suggestions from the employee form.
+  function saveLookup(kind) {
+    const input = document.querySelector(`[data-lookup-value="${kind}"]`);
+    const editor = document.querySelector(`[data-lookup-editor="${kind}"]`);
+    const error = document.querySelector(`[data-lookup-error="${kind}"]`);
+    const shortInput = document.querySelector(`[data-lookup-short="${kind}"]`);
+    const values = kind === "department" ? departmentOptions : kind === "designation" ? designationOptions : siteOptions;
+    const value = input.value.trim();
+    const shortName = shortInput.value.trim().toUpperCase();
+    if (!value) { error.textContent = "Enter the full name."; input.focus(); return; }
+    if (!/^[A-Z0-9]{2,5}$/.test(shortName)) { error.textContent = "Short Name must be 2–5 letters or numbers."; shortInput.focus(); return; }
+    const existing = values.find(item => item.toLowerCase() === value.toLowerCase());
+    const selected = existing || value;
+    const codeOwner = Object.entries(lookupShortNames[kind] || {}).find(([name, code]) => code.toUpperCase() === shortName && name.toLowerCase() !== selected.toLowerCase());
+    if (codeOwner) { error.textContent = "This Short Name is already used for another entry."; shortInput.focus(); return; }
+    if (!existing) values.push(value);
+    lookupShortNames[kind][selected] = shortName;
+    form.elements[kind].value = selected;
+    editor.hidden = true; input.value = ""; shortInput.value = ""; error.textContent = "";
+    save(); form.elements[kind].focus();
+  }  document.querySelectorAll("[data-add-lookup]").forEach(button => button.addEventListener("click", () => {
+    const kind = button.dataset.addLookup;
+    const editor = document.querySelector(`[data-lookup-editor="${kind}"]`);
+    editor.hidden = false;
+    editor.querySelector("input").focus();
+  }));
+  document.querySelectorAll("[data-save-lookup]").forEach(button => button.addEventListener("click", () => saveLookup(button.dataset.saveLookup)));
+  document.querySelectorAll("[data-cancel-lookup]").forEach(button => button.addEventListener("click", () => {
+    const kind = button.dataset.cancelLookup;
+    document.querySelector(`[data-lookup-editor="${kind}"]`).hidden = true;
+    document.querySelector(`[data-lookup-value="${kind}"]`).value = "";
+    document.querySelector(`[data-lookup-error="${kind}"]`).textContent = "";
+  }));
+  form.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target.matches("[data-lookup-value], [data-lookup-short]")) {
+      event.preventDefault(); saveLookup(event.target.dataset.lookupValue || event.target.dataset.lookupShort);
+    }
+  });  $("#employee-search").addEventListener("input",render); $("#site-filter").addEventListener("change",render); $("#status-filter").addEventListener("change",render);
+  
+  document.querySelectorAll("[data-sort]").forEach(button=>button.addEventListener("click",()=>{const field=button.dataset.sort;sort={field,direction:sort.field===field?-sort.direction:1};render();}));
+  $("#clear-filters").addEventListener("click",()=>{$("#employee-search").value="";$("#site-filter").value="";$("#status-filter").value="";render();});
+  //============== Start Code for Employee row Actions menu and browser-local lifecycle records ==============
+  // Close open row menus when users click outside the Actions control.
+  document.addEventListener("click", event => { if (!event.target.closest(".emp-row-actions, .emp-action-menu")) closeActionMenus(); });
+  // Handle all row actions through one event listener so regenerated rows keep working.
+  document.addEventListener("click",event=>{
+    const button=event.target.closest("button"); if(!button)return;
+    if(button.dataset.actionToggle){toggleActionMenu(button);return;}
+    const action=button.dataset.rowAction, id=button.dataset.employeeId; if(!action||!id)return;
+    closeActionMenus();
+    const row=employees.find(item=>item.id===id); if(!row)return;
+    if(action==="edit"){openForm(id);return;}
+    if(action==="view"){openEmployeeProfile(row);return;}
+    if(action==="asset-report"){openAssetReport(row);return;}
+    if(action==="exit"){openExitForm(row);return;}
+    if(action==="exit-report"){openExitReport(row);return;}
+  });
+  // Close any row menu and keep its trigger's accessible state in sync.
+  function closeActionMenus(){document.querySelectorAll("[data-action-menu]").forEach(menu=>{menu.hidden=true;menu.style.position="";menu.style.left="";menu.style.top="";menu.style.width="";menu.style.zIndex="";const trigger=document.querySelector(`[data-action-toggle="${CSS.escape(menu.dataset.actionMenu)}"]`);if(trigger){trigger.setAttribute("aria-expanded","false");trigger.closest(".emp-row-actions").appendChild(menu);}});}
+  // Toggle a single employee row menu while closing any other open menu.
+  function toggleActionMenu(trigger){const menu=document.querySelector(`[data-action-menu="${CSS.escape(trigger.dataset.actionToggle)}"]`);if(!menu)return;const opening=menu.hidden;closeActionMenus();menu.hidden=!opening;trigger.setAttribute("aria-expanded",String(opening));if(opening){document.body.appendChild(menu);const box=trigger.getBoundingClientRect();const width=Math.min(menu.offsetWidth||210,window.innerWidth-16);menu.style.position="fixed";menu.style.width=`${width}px`;menu.style.zIndex="1000";const height=menu.offsetHeight||150;const left=Math.max(8,Math.min(box.right-width,window.innerWidth-width-8));let top=box.bottom+5;if(top+height>window.innerHeight-8)top=Math.max(8,box.top-height-5);menu.style.left=`${left}px`;menu.style.top=`${top}px`;}}
+  // Open the local Asset Issue form and show the existing asset entries for this employee.
+  function openAssetReport(row){if(row.status!=="Active"){alert("Asset Report (Asset Issue Form) is available for Active employees only.");return;}const assetForm=$("#asset-report-form");assetForm.reset();assetForm.elements.issue_date.value=new Date().toISOString().slice(0,10);assetForm.dataset.employeeId=row.id;$("#asset-report-employee").textContent=`${row.name} · ${row.id}`;const records=assetRecords.filter(item=>item.employee_id===row.id);$("#asset-report-history").innerHTML=records.length?`<h3>Previously recorded assets</h3><ul class="emp-hold-list">${records.map(item=>`<li><b>${escapeHtml(item.asset_name)}</b>${item.asset_id?` · ${escapeHtml(item.asset_id)}`:""}<small>Issued ${escapeHtml(item.issue_date||"—")}</small></li>`).join("")}</ul>`:"<p class=\"emp-action-note\">No asset entries have been recorded for this employee yet.</p>";$("#asset-report-dialog").showModal();}
+  // Save an issued asset in browser-local preview data; this does not contact a database.
+  $("#asset-report-form").addEventListener("submit",event=>{event.preventDefault();const record=employees.find(item=>item.id===event.currentTarget.dataset.employeeId);if(!record)return;const data=Object.fromEntries(new FormData(event.currentTarget));assetRecords.push({record_id:`AR-${Date.now()}`,employee_id:record.id,employee_name:record.name,...Object.fromEntries(Object.entries(data).map(([key,value])=>[key,String(value).trim()]))});save();$("#asset-report-dialog").close();});
+  // Open exit confirmation with a current date and the selected employee context.
+  function openExitForm(row){if(row.status==="Exited"){openExitReport(row);return;}const exitForm=$("#exit-form");exitForm.reset();exitForm.dataset.employeeId=row.id;exitForm.elements.exit_date.value=new Date().toISOString().slice(0,10);$("#exit-employee").textContent=`${row.name} · ${row.id}`;$("#exit-dialog").showModal();}
+  // Mark an employee exited and preserve a snapshot of the asset records for handover reporting.
+  $("#exit-form").addEventListener("submit",event=>{event.preventDefault();const employee=employees.find(item=>item.id===event.currentTarget.dataset.employeeId);if(!employee)return;const data=Object.fromEntries(new FormData(event.currentTarget));const holdings=assetRecords.filter(item=>item.employee_id===employee.id).map(item=>({...item}));exitReports[employee.id]={employee_id:employee.id,employee_name:employee.name,department:employee.department,designation:employee.designation,site:employee.site,exit_date:String(data.exit_date),reason:String(data.reason).trim(),remarks:String(data.remarks).trim(),assets:holdings,recorded_at:new Date().toISOString()};employee.status="Exited";save();$("#exit-dialog").close();});
+  // Render the saved exit snapshot as the post-exit Asset Handover Form report.
+  function openExitReport(employee){const report=exitReports[employee.id];$("#exit-report-title").textContent=`Exit Report · ${employee.name}`;$("#exit-report-content").innerHTML=report?`<dl class="emp-profile-grid"><div><dt>Employee ID</dt><dd>${escapeHtml(report.employee_id)}</dd></div><div><dt>Employee Name</dt><dd>${escapeHtml(report.employee_name)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(report.department)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(report.designation)}</dd></div><div><dt>Site / Location</dt><dd>${escapeHtml(report.site||"—")}</dd></div><div><dt>Exit Date</dt><dd>${escapeHtml(report.exit_date)}</dd></div><div><dt>Exit Reason</dt><dd>${escapeHtml(report.reason||"—")}</dd></div><div><dt>Handover Remarks</dt><dd>${escapeHtml(report.remarks||"—")}</dd></div></dl><h3>Asset handover snapshot</h3>${report.assets.length?`<ul class="emp-hold-list">${report.assets.map(item=>`<li><b>${escapeHtml(item.asset_name)}</b>${item.asset_id?` · ${escapeHtml(item.asset_id)}`:""}<small>${escapeHtml(item.category||"Asset")} · issued ${escapeHtml(item.issue_date||"—")}${item.accessories?` · Includes: ${escapeHtml(item.accessories)}`:""}</small>${item.notes?`<small>${escapeHtml(item.notes)}</small>`:""}</li>`).join("")}</ul>`:"<p>No issued asset records were saved at the time of exit.</p>"}`:`<p class="emp-action-note">This employee is marked Exited, but no exit snapshot was captured. Use the Exit action before changing status to Exited to create a complete report.</p>`;$("#exit-report-dialog").showModal();}
+  // Close the lifecycle dialogs from their close and cancel controls.
+  document.querySelectorAll("[data-close-action]").forEach(button=>button.addEventListener("click",()=>button.closest("dialog").close()));
+  // Allow keyboard users to dismiss the floating employee row menu.
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")closeActionMenus();});
+  //============== End Code for Employee row Actions menu and browser-local lifecycle records ==============
+  document.querySelectorAll("[data-close-dialog]").forEach(button=>button.addEventListener("click",()=>formDialog.close()));document.querySelectorAll("[data-close-profile]").forEach(button=>button.addEventListener("click",()=>profileDialog.close()));document.querySelectorAll("[data-close-import-report]").forEach(button=>button.addEventListener("click",()=>$("#import-report-dialog").close()));
+  // Download an import-ready template; Excel files include a second sheet with field guidance.
+  $("#template-employees").addEventListener("click",()=>{
+    const extension=$("#template-format").value;
+    if(extension==="csv"){downloadCsv([templateLabels],"employee-master-template.csv");return;}
+    const guide=[["Employee Master template guide"],["Asterisk (*) marks a required column; fill these fields first."],["Prepare employee records on the first sheet named Employee Master."],["Required: Employee ID (Legacy), Employee Name, Department, and Designation."],["Optional: Site / Location, Reports To Manager Name, Manager Id, Contact, Email, and Status."],["Leave optional cells blank when unknown. Missing or blank Status is set to Active."],["Do not rename the first row's column headings or add extra heading rows."],["This portal currently stores imported data in this browser only."]];
+    downloadWorkbook([{name:"Employee Master",rows:[templateLabels]},{name:"Read Me",rows:guide}],`employee-master-template.${extension}`,extension);
+  });
+  // Export every employee currently in this browser's preview data in the selected format.
+  $("#export-employees").addEventListener("click",()=>{
+    const extension=$("#export-format").value;
+    if(extension==="csv"){downloadCsv(exportRows(),"employee-master-export.csv");return;}
+    downloadWorkbook([{name:"Employee Master",rows:exportRows()}],`employee-master-export.${extension}`,extension);
+  });  $("#import-employees").addEventListener("change",async event=>{const file=event.target.files[0];if(!file)return;try{let matrix;if(/\.csv$/i.test(file.name))matrix=parseCsv(await file.text());else if(window.XLSX){const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellText:true,cellDates:false});const firstSheet=workbook.Sheets[workbook.SheetNames[0]];matrix=XLSX.utils.sheet_to_json(firstSheet,{header:1,defval:"",raw:false});}else throw new Error("Excel support is unavailable. Please import CSV.");importRows(matrix);}catch(error){alert(error.message);}finally{event.target.value="";}});
+  // Render records after setup and establish the current employee totals.
   render();
 })();
 /*============== End of the code ==============*/
+
+
+
+
+
 
