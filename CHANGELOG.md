@@ -41,3 +41,13 @@
 - Added CSV and Excel import/export templates, row validation results, department/designation lookup growth, and bundled SheetJS static support.
 - Added fictional employee and asset preview records. Employee and inventory changes remain in browser localStorage; no database or API calls were introduced.
 - Updated SETUP.md and CLAUDE.md with employee workflow coverage and run guidance. Existing portal themes and readable styling are retained.
+
+
+## 2026-12-12 13:25 Asia/Kolkata — Employee Master GitHub update
+- Moved the seven-theme selector to the shared top bar and grouped Template, Import, Export, and Add Employee actions in the Employees heading.
+- Updated the Employee Master form fields and sections, with Active as the add default and edit-only status selection.
+- Added inline Department, Designation, and Site quick-add forms with 2–5 character short-name validation.
+- Added CSV, .xls, and .xlsx templates and exports; Excel templates include field guidance and all templates mark required headings with an asterisk.
+- Expanded import support to .csv, .xls, .xlsx, .xlsm, and .xlsb, while retaining assignment and handover workflows.
+- Pinned Employee ID, Employee Name, and Actions during horizontal table scrolling; pinned identifying columns on the Dashboard snapshot.
+- No database connection added.

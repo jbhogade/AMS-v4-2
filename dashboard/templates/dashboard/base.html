@@ -11,7 +11,7 @@
 <a class="nav nav-link {% if current_page == 'dashboard' %}active{% endif %}" href="/">▦ &nbsp; Dashboard</a><a class="nav nav-link {% if current_page == 'employees' %}active{% endif %}" href="/employees/">♙ &nbsp; Employees</a><small class="navhead">INVENTORY REPORT</small>
 <div class="nav">◈ &nbsp; All items <span>1,284</span></div><div class="nav">▣ &nbsp; Assets <span>528</span></div><div class="nav">⌁ &nbsp; Consumables <span>346</span></div><div class="nav">⚙ &nbsp; Spare parts <span>271</span></div><div class="nav">⌘ &nbsp; Equipment & accessories <span>139</span></div>
 <div class="sidefoot"><b>✳ &nbsp; Getting started</b><p>Your inventory at a glance. Preview data is illustrative.</p><hr>JB &nbsp; Jairaj Bhogade</div></aside>
-<main><header><span>Workspace &nbsp; / &nbsp; {% block breadcrumb %}Dashboard{% endblock %}</span><span class="badge">● Sample preview &nbsp; &nbsp; JB</span></header>
+<main><header><span>Workspace &nbsp; / &nbsp; {% block breadcrumb %}Dashboard{% endblock %}</span><div class="header-tools"><label class="header-theme">Theme<select id="theme-select" aria-label="Choose theme"><option value="obsidian">Obsidian</option><option value="slate">Slate</option><option value="midnight">Midnight</option><option value="emerald">Emerald</option><option value="amethyst">Amethyst</option><option value="copper">Copper</option><option value="arctic">Arctic</option></select></label><span class="badge">● Sample preview &nbsp; &nbsp; JB</span></div></header>
 <section class="content">{% block page_content %}{% endblock %}<footer>AMS · Django portal <span>Sample data only · No database connected</span></footer></section></main>
 </body></html>
 <!--============== End of the code ==============-->
