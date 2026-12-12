@@ -75,3 +75,9 @@ The dashboard theme selector and all seven glass themes are unchanged. Employee 
 
 For a shared preview, run `python manage.py runserver 0.0.0.0:8014` on the development computer and open `http://<development-computer-ip>:8014/employees/` from a trusted LAN device. Keep Django's development server off public networks.
 
+
+
+## Employee Master update
+The Employee Master form is grouped into Identity, Work Details, and Contact. Employee ID (Legacy), Employee Name, Department, and Designation are required. New employees default to Active; status is editable when updating an existing employee. Department, Designation, and Site/Location have inline quick-add controls that collect the full name and a unique 2–5 character alphanumeric short name.
+
+Use the controls next to Add Employee for template, import, and export. CSV, .xls, and .xlsx templates mark required headings with an asterisk; Excel templates include a Read Me worksheet. Imports accept .csv, .xls, .xlsx, .xlsm, and .xlsb. Exports include all employee records currently saved in this browser. Employee ID and Employee Name remain pinned on the left of the directory table, and row actions remain pinned on the right while scrolling. The seven-theme selector is in the shared top-right header. No database connection has been added.
