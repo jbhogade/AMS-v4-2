@@ -41,3 +41,17 @@ td:first-child small{font-size:10px}
 .status{font-size:11px}
 footer{font-size:11px}
 /*============== End of the code ==============*/
+
+
+/*-------------- Start Code for frozen Dashboard record columns -----------------*/
+/* Keep Inventory Item and Type visible while the snapshot scrolls horizontally. */
+.tablewrap{position:relative;isolation:isolate;overscroll-behavior-inline:contain}
+.tablewrap table{min-width:680px}
+.tablewrap th:nth-child(1),.tablewrap td:nth-child(1){position:sticky;left:0;width:210px;min-width:210px;z-index:3;background:var(--side);box-shadow:1px 0 0 var(--line)}
+.tablewrap th:nth-child(2),.tablewrap td:nth-child(2){position:sticky;left:210px;width:150px;min-width:150px;z-index:3;background:var(--side);box-shadow:1px 0 0 var(--line)}
+.tablewrap thead th:nth-child(1),.tablewrap thead th:nth-child(2){z-index:5}
+/*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for shared top-right theme selector -----------------*/
+header .header-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px}.header-theme{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}.header-theme select{font-size:12px;padding:7px 9px}@media(max-width:560px){header .header-tools{gap:6px}.header-theme{font-size:11px;gap:4px}.header-theme select{max-width:100px;padding:6px}.badge{font-size:10px;padding:6px 7px}}
+/*-------------- End of the code -----------------*/
