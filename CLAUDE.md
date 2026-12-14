@@ -33,7 +33,7 @@ Added count-only Own and Team columns after Email. Own counts current browser-lo
 
 The Employee action label is **Asset Report (Asset Issue Form)**. Existing browser-local asset issue entries remain stored with their current storage key to preserve preview data.
 
-The Employee **View** action opens a profile dialog modeled on the supplied reference: a profile header, employee details grid, Own/Team count groups for Assets, Mobile, SIM Card, and Other, and own/team asset detail lists. Only asset issue entries currently exist in browser preview data; other resource categories display zero as placeholders for later assignment workflows.
+The Employee **View** action opens a profile dialog with employee details and only Own/Team assignment categories that contain records. Asset detail lists are shown only when entries exist; if neither direct nor team assignments exist, a clear no-assignment message is shown.
 
 - LAN preview: the current trusted development host 192.168.0.9 is allowed in ALLOWED_HOSTS.
 
@@ -90,4 +90,20 @@ Manager search is embedded inside the expanded manager dropdown above the alphab
 After Add Employee saves or a bulk import completes, Employee Master resets its sort to Employee ID ascending.
 
 Employee Master defaults to Employee ID ascending on initial page load and after refresh. Reporting-manager dropdown options are sorted independently by employee name ascending.
+
+Employee View's **Download Report** creates a self-contained HTML report with employee details and only Own/Team assignment sections that have records. Empty assignment lists are omitted and replaced with a clear no-assignment message when both are empty.
+
+## Future R&D notes: Accessories Master and hard-copy forms
+
+AMS-Test reference: the Accessory Master stores an accessory name, Asset Type, and Site. Asset Issue printing uses selected accessories from current live assignments and omits the accessory section when none were selected. In this Django project, build the future master against the intended asset category/type taxonomy (examples: Laptop, Desktop, Printer, All-in-One Desktop) and have assignment forms reference that master instead of a free-text Accessories field. Validate the final category/type mapping while designing the master.
+
+AMS-Test prints Asset Issue Forms from current assignments, supports Direct, Team, and Both scopes, and uses a shared landscape print engine with company header, form number/date, configurable terms, remarks, and signatures. Its Asset Handover Form uses the saved exit snapshot and records returned assets, assets given to another employee, team transfers/new incharge, exit details, clearance checklist, lifecycle notes, and Employee / Received By / Authorised By signatures. Preserve the distinction between live issue data and the exit-time handover snapshot when adding Django print pages. The current Django Employee Exit Report remains a browser dialog; no printed handover page or Accessories Master is implemented yet.
+
+The Employee browser preview stores a hidden `assigned_at` timestamp when each preview assignment is saved. Asset Issue Form number and Issue Date / Time use the latest saved assignment timestamp in the selected scope, so reprinting later preserves the assignment time; Print Date / Time uses the actual print-form generation time. Older preview rows without `assigned_at` recover time from the legacy `AR-<epoch-milliseconds>` record ID when available, then fall back to the saved date-only `issue_date` at 00:00:00. For the future Asset Master, save an immutable hidden assignment timestamp at the assignment event; use one shared timestamp for every item in the same assignment batch. The future printed Asset Handover Form should similarly use the hidden `handover_at` timestamp captured with the exit/handover snapshot for its Form No and Issue/Handover Date / Time, while Print Date / Time reflects the actual print time. Keep the entered Exit Date distinct from the handover timestamp.
+
+The Employee Actions menu keeps **Asset Report (Asset Issue Form)** visible but disabled when the employee has no assignment records in Own or Team categories. Availability uses the shared assignment category counts, so future Mobile, SIM Card, and Other assignment counts can enable it as those workflows are added. The click handler also checks availability before opening the scope dialog.
+
+The Employee **Exit** action follows the AMS-Test offboarding layout. It shows employee identity, requires Exit Date and a predefined Reason of Exit, and lists direct asset holdings with Return (In Store) as the default or an optional transfer to another active employee. Team holdings are listed separately; selecting a new Incharge/HOD updates direct reports' manager references. Facilities (Email, ERP/Tally, VPN, building access, phone/extension, Mobile, SIM Card, shared drive/mail group) have separate unchecked Revoke and N/A choices with mutually exclusive state. The Direct/Team assignment-category N/A fieldset is retained in the template but hidden on request; facility-level N/A remains visible. The browser-local exit snapshot can store assignment N/A values, facility N/A/revoked values, holding dispositions, team holdings, selected Incharge, and the handover timestamp. This preview currently stores asset holdings only; Mobile/SIM facilities can be marked N/A when shared or held under another employee.
+
+For Mobile and SIM Card facility rows, the action is **Return** and the exit snapshot stores them under `facilities_returned`; other access facilities use **Revoke** and `facilities_to_disable`. The state badge reads Returned, Disabled, N/A, or Active. When Mobile is marked Return, an optional follow-up checkbox records that factory reset is complete and the handset was returned to the employee after HR/Admin confirmation email. This checkbox is saved in the exit snapshot and shown in the Exit Report; it does not calculate reimbursement.
 
