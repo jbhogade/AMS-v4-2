@@ -177,3 +177,74 @@
 - Added own asset and team asset detail lists with available ID, category, issue date, accessories, notes, and team member name.
 - Kept unavailable assignment categories at zero with a note that their workflows will be added later; updated setup/project notes and asset cache version.
 
+## 2026-12-13 09:35 Asia/Kolkata — Employee downloads and scoped Asset Issue printing
+- Added a **Download Report** button to Employee View. It downloads a self-contained HTML report with employee details, Own/Team category counts, and current browser-local asset entries.
+- Changed **Asset Report (Asset Issue Form)** to ask whether to print Direct Assigned, Team Assigned, or Direct and Team Both Assigned.
+- Added a new-tab A4 print form with assignment-specific asset sections, Mobile/SIM/Other empty states, notes, acknowledgements, and signature lines, following the supplied PDF examples.
+- Kept the preview data browser-local and made the existing asset-entry form available as a preview-only option from the scope dialog.
+- Updated setup/project notes and stylesheet/script cache version.
+
+## 2026-12-13 10:45 Asia/Kolkata — Show only assigned employee report details
+- Employee Profile and Download Report now hide assignment categories and lists with no records, showing a clear no-assignment message when both Own and Team are empty.
+- Asset Issue printing now omits empty assignment sections and unassigned Mobile/SIM/Other categories; an empty selected scope displays one clear message.
+- Kept the dedicated Remarks / Notes section and removed duplicate remarks beneath Accessories / items included; updated setup/project notes and browser cache version.
+
+## 2026-12-13 11:00 Asia/Kolkata — Remove accessory preview field and review AMS-Test print design
+- Removed the free-text Accessories / items included field from the Employee browser preview, profile, downloaded report, Asset Issue printout, and Exit Report asset details. Existing browser-stored accessory values remain untouched but are no longer displayed.
+- Reviewed AMS-Test's Accessory Master and hard-copy Asset Issue and Asset Handover workflows; recorded the reference design in CLAUDE.md and SETUP.md for future Django pages.
+- Accessories Master and printed Asset Handover form remain future work; no changes were made in AMS-Test.
+
+## 2026-12-13 11:28 Asia/Kolkata — Use date-time Asset Issue Form number
+- Changed the preview print form number to `AIF-DDMMYYYYHHMMSS`, using the local date and time when the form is generated.
+- Documented that this is a generated-at timestamp because the browser preview does not store an assignment time; the future database workflow should use its saved assignment timestamp.
+- Updated the Employee page static cache version.
+
+## 2026-12-13 11:39 Asia/Kolkata — Preserve assignment and handover timestamps for later printing
+- Preview asset entries now capture a hidden `assigned_at` value at save time; the Asset Issue Form number and Issue Date / Time use the latest assignment timestamp in the selected scope, while Print Date / Time shows the current print time.
+- Exit confirmation now stores a hidden `handover_at` timestamp with the exit snapshot for future Asset Handover Form numbering and date display.
+- Set date inputs from local time and documented the future Asset Master batch-timestamp and AHF requirements in CLAUDE.md and SETUP.md.
+- Updated the Employee page static cache version.
+
+## 2026-12-13 12:08 Asia/Kolkata — Recover legacy assignment times and refresh cached Employee script
+- Diagnosed the live Employee page as still loading the older `formno1` script URL; reloading it picked up the newer timestamp-aware script.
+- Legacy preview asset IDs use `AR-<epoch-milliseconds>`, so the print form now recovers their original assignment time when `assigned_at` is absent instead of showing midnight.
+- Kept date-only fallback only for older records that have neither a saved timestamp nor a timestamp-bearing record ID; bumped the static cache version again.
+
+## 2026-12-13 14:18 Asia/Kolkata — Disable Asset Issue Form when no assignments exist
+- Employee Actions keeps Asset Report (Asset Issue Form) visible but disabled when the employee and their team have no recorded assignments.
+- Availability checks all Own and Team assignment categories, and the click handler repeats the guard before opening the scope dialog.
+- Added disabled-state styling and bumped Employee page CSS/JavaScript cache versions; documented the behavior in CLAUDE.md and SETUP.md.
+
+## 2026-12-13 16:21 Asia/Kolkata — Add employee exit review and facility checklist
+- Expanded the Exit action into an offboarding review showing employee identity and separate Direct/Team asset assignments.
+- Made Exit Date and Reason of Exit required, and added unchecked Email Access, ERP/Tally Access, Mobile, and SIM Card facility revocation options.
+- Saved selected facilities and separate Own/Team asset snapshots with the browser-local exit record; updated the Exit Report to show these details.
+- Added responsive styling, refreshed static cache versions, and documented the current preview scope in CLAUDE.md and SETUP.md.
+
+## 2026-12-13 16:34 Asia/Kolkata — Match the AMS-Test employee exit form
+- Reworked the Exit dialog to follow AMS-Test's sections: employee details, required exit fields, direct holdings, team holdings, facilities, and remarks.
+- Added per-asset Return (In Store) or transfer to another active employee, plus an optional new team Incharge/HOD for direct reports.
+- Added separate unchecked Revoke and N/A facility controls, including Mobile and SIM Card; each facility shows Active, Disabled, or N/A state.
+- Saved holding dispositions and facility states in the browser-local exit snapshot, excluded returned assets from current assignment counts, refreshed cached assets, and updated project notes.
+
+## 2026-12-13 16:38 Asia/Kolkata — Add N/A recording for assignment categories
+- Added unchecked N/A options for Direct and Team Assets, Mobile, and SIM Card categories, covering shared or manager-held items that are not assigned individually.
+- Kept separate N/A and Revoke choices for each facility and stored both assignment-category and facility N/A values in the exit snapshot.
+- Refreshed static cache versions and updated the setup/project notes.
+
+## 2026-12-13 17:22 Asia/Kolkata — Widen Exit form and hide assignment N/A section
+- Increased the Exit dialog width and adjusted facility rows to use the available width so Active, Disabled, and N/A states remain readable.
+- Hid the separate Assignments marked N/A fieldset for now while keeping facility-level N/A controls visible.
+- Bumped Employee CSS/JavaScript cache versions and updated CLAUDE.md and SETUP.md.
+
+## 2026-12-13 17:35 Asia/Kolkata — Return Mobile and SIM Card at exit
+- Changed the Mobile and SIM Card facility actions from Revoke to Return; their status now reads Returned and N/A remains available.
+- Saved returned facilities separately from revoked access and included returned items in the Exit Report.
+- Suggested a Mobile-policy checklist point for handset surrender, factory reset, and reimbursement review; left it out of the form pending user decision.
+- Refreshed static cache versions and updated project/setup notes.
+
+## 2026-12-13 18:02 Asia/Kolkata — Record Mobile factory-reset return
+- Added an optional Mobile follow-up checkbox, shown after Mobile is marked Return, for factory reset completion and handset return after HR/Admin confirmation email.
+- Saved the confirmation with the browser-local exit record and displayed it in the Exit Report; no reimbursement calculation was added.
+- Refreshed Employee static cache versions and updated project/setup notes.
+
