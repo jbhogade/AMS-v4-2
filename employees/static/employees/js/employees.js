@@ -8,9 +8,12 @@
   const labels = ["Employee ID (Legacy)", "Employee Name", "Department", "Designation", "Site/Location", "Reports To Manager Name", "Manager Id", "Contact", "Email", "Status"];
   // Add a visible marker to required columns in downloadable templates; the importer normalizes punctuation.
   const templateLabels = labels.map((label, index) => index < 4 ? `${label} *` : label);
+  //-------------- Start Code for DOM selector helpers -----------------
   const $ = selector => document.querySelector(selector);
+  const $$ = selector => Array.from(document.querySelectorAll(selector));
+  //-------------- End Code for DOM selector helpers -------------------
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[char]));
-  const normalize = record => ({id:String(record.id ?? record.emp_id ?? ""),name:String(record.name ?? ""),department:String(record.department ?? ""),designation:String(record.designation ?? ""),site:String(record.site ?? ""),manager_name:String(record.manager_name ?? record.manager ?? record.reportsTo ?? ""),manager_id:String(record.manager_id ?? record.managerId ?? ""),contact:String(record.contact ?? ""),email:String(record.email ?? ""),status:String(record.status || "Active")});
+  const normalize = record => ({id:String(record.id ?? record.emp_id ?? ""),name:String(record.name ?? ""),department:String(record.department ?? ""),designation:String(record.designation ?? ""),site:String(record.site ?? ""),manager_name:String(record.manager_name ?? record.manager ?? record.reportsTo ?? ""),manager_id:String(record.manager_id ?? record.managerId ?? ""),contact:String(record.contact ?? ""),email:String(record.email ?? ""),status:String(record.status || "Active"),facility_assignments:Array.isArray(record.facility_assignments)?record.facility_assignments.map(item=>typeof item==="string"?{name:item,status:"Active"}:{...item}):[]});
   let employees = seed.employees.map(normalize), editingId = null, selectedManagerId = "", sort = {field:"id", direction:1};
   // Browser-local lifecycle records support the Employee Actions menu without a database.
   let assetRecords = [], exitReports = {};
@@ -31,7 +34,17 @@
   designationOptions = [...new Set([...designationOptions, ...employees.map(row => row.designation).filter(Boolean)])];
   siteOptions = [...new Set([...siteOptions, ...employees.map(row => row.site).filter(Boolean)])];
   // Persist and repaint the browser-only Employee Master records.
-  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({employees, departments:departmentOptions, designations:designationOptions, sites:siteOptions, lookupShortNames, assetRecords, exitReports})); } catch (_) { alert("Browser storage is unavailable; changes may not survive refresh."); } render(); }
+  function save({silent=false}={}) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({employees, departments:departmentOptions, designations:designationOptions, sites:siteOptions, lookupShortNames, assetRecords, exitReports}));
+    } catch (error) {
+      console.error("Browser preview data could not be written to local storage.", error);
+      if (!silent) alert("Browser storage is unavailable; changes may not survive refresh.");
+      return false;
+    }
+    render();
+    return true;
+  }
   // Recalculate the page summary values from current employee records.
   function renderStats() {
     $("#count-total").textContent = employees.length;
@@ -135,7 +148,9 @@
       return assigned.length ? `<section class="emp-profile-count-group"><h4>${escapeHtml(title)}</h4><div class="emp-profile-count-grid">${assigned.map(([label, count]) => `<article><span>${escapeHtml(label)}</span><b>${count}</b></article>`).join("")}</div></section>` : "";
     };
     const ownSummary = countGroup("OWN", counts.ownCategories), teamSummary = countGroup("TEAM", counts.teamCategories);
-    $("#profile-assignment-summary").innerHTML = ownSummary || teamSummary ? `<h3>Assignment Summary</h3>${ownSummary}${teamSummary}` : `<h3>Assignment Summary</h3><p class="emp-profile-empty">Nothing is assigned directly to this employee or their team.</p>`;
+    const activeFacilities=(employee.facility_assignments||[]).filter(item=>item.status==="Active");
+    const facilitySummary=countGroup("OWN FACILITIES",{Access:activeFacilities.length});
+    $("#profile-assignment-summary").innerHTML = ownSummary || teamSummary || facilitySummary ? `<h3>Assignment Summary</h3>${ownSummary}${teamSummary}${facilitySummary}` : `<h3>Assignment Summary</h3><p class="emp-profile-empty">Nothing is assigned directly to this employee or their team.</p>`;
     const renderAssetList = (title, records, showOwner) => `<section class="emp-profile-asset-group"><h4>${escapeHtml(title)} <span>${records.length}</span></h4>${records.length ? `<ul>${records.map(record => {
       const owner = employees.find(person => person.id.toLowerCase() === String(record.employee_id || "").toLowerCase());
       const title = [record.asset_id, record.asset_name].filter(Boolean).join(" · ") || "Asset details not provided";
@@ -144,7 +159,8 @@
     }).join("")}</ul>` : `<p class="emp-profile-empty">No asset entries are available in this browser preview.</p>`}</section>`;
     const ownDetails = counts.ownAssets.length ? renderAssetList("Assets Owned", counts.ownAssets, false) : "";
     const teamDetails = counts.teamAssets.length ? renderAssetList("Assets Owned by Team", counts.teamAssets, true) : "";
-    $("#profile-assignment-details").innerHTML = ownDetails || teamDetails ? `<h3>Assignment Details</h3>${ownDetails}${teamDetails}` : "";
+    const facilityDetails=activeFacilities.length?`<section class="emp-profile-asset-group"><h4>Facilities / Access Assigned <span>${activeFacilities.length}</span></h4><ul>${activeFacilities.map(item=>`<li><div><b>${escapeHtml(item.name||"Facility")}</b><small>Restored as Active${item.reactivated_at?` · ${escapeHtml(formatReportDateTime(item.reactivated_at))}`:""}</small></div><span class="emp-profile-assigned">Active</span></li>`).join("")}</ul></section>`:"";
+    $("#profile-assignment-details").innerHTML = ownDetails || teamDetails || facilityDetails ? `<h3>Assignment Details</h3>${ownDetails}${teamDetails}${facilityDetails}` : "";
     profileDialog.showModal();
   }
   //============== Start Code for downloading the Employee Profile report ==============
@@ -163,7 +179,9 @@
     const details = [["Employee ID",employee.id],["Employee Name",employee.name],["Department",employee.department],["Designation",employee.designation],["Site / Location",employee.site],["Reports To",employee.manager_name],["Manager ID",employee.manager_id],["Contact Number",employee.contact],["Email ID",employee.email],["Status",employee.status]];
     const ownSection = counts.ownAssets.length ? `${summary("Own Assignments",counts.ownCategories)}<section><h2>Assets Assigned Directly</h2>${assetRows(counts.ownAssets,false)}</section>` : "";
     const teamSection = counts.teamAssets.length ? `${summary("Team Assignments",counts.teamCategories)}<section><h2>Assets Assigned to Reporting Employees</h2>${assetRows(counts.teamAssets,true)}</section>` : "";
-    const assignments = ownSection || teamSection ? `${ownSection}${teamSection}` : `<p class="empty">Nothing is assigned directly to this employee or their team.</p>`;
+    const activeFacilities=(employee.facility_assignments||[]).filter(item=>item.status==="Active");
+    const facilitySection=activeFacilities.length?`<section><h2>Facilities / Access Assigned</h2><table><thead><tr><th>Facility</th><th>Status</th></tr></thead><tbody>${activeFacilities.map(item=>`<tr><td>${escapeHtml(item.name||"Facility")}</td><td>Active</td></tr>`).join("")}</tbody></table></section>`:"";
+    const assignments = ownSection || teamSection || facilitySection ? `${ownSection}${teamSection}${facilitySection}` : `<p class="empty">Nothing is assigned directly to this employee or their team.</p>`;
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Employee Assignment Report - ${escapeHtml(employee.id)}</title><style>*{box-sizing:border-box}body{margin:0;padding:28px;background:#f2f3f5;color:#20242c;font:14px/1.45 Arial,sans-serif}.sheet{max-width:1000px;margin:0 auto;background:#fff;padding:32px;border:1px solid #d6d9df}.brand{display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:15px;border-bottom:3px solid #292d34}.brand h1{margin:0;color:#36215f;font-size:24px}.brand p{margin:4px 0;color:#666}.brand .generated{text-align:right;color:#555}h2{margin:20px 0 8px;padding:7px 10px;background:#202124;color:#fff;font-size:15px;text-transform:uppercase;letter-spacing:.04em}h3{margin:15px 0 7px;color:#3e2b67;font-size:14px}table{width:100%;border-collapse:collapse;margin:6px 0 14px}th,td{border:1px solid #aeb3bc;padding:7px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eceef2;font-size:11px;text-transform:uppercase}td small{display:block;color:#626872}.empty{padding:12px;border:1px solid #d6d9df;color:#666}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:54px}.signatures div{border-top:1px solid #555;padding-top:8px;text-align:center;color:#555}.note{margin-top:18px;color:#666;font-size:11px}@media print{body{padding:0;background:#fff}.sheet{max-width:none;border:0;padding:0}section,table{break-inside:avoid}h2{print-color-adjust:exact;-webkit-print-color-adjust:exact}}@media(max-width:640px){body{padding:8px}.sheet{padding:14px}.brand{gap:12px;flex-direction:column}.brand .generated{text-align:left}table{font-size:12px}.signatures{gap:8px;font-size:10px}}</style></head><body><main class="sheet"><header class="brand"><div><h1>Employee Assignment Report</h1><p>AMS Employee Master · Browser Preview</p></div><div class="generated"><b>Generated</b><br>${escapeHtml(generated)}</div></header><section><h2>Employee Details</h2><table><tbody>${details.map(([label,value])=>`<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value||"—")}</td></tr>`).join("")}</tbody></table></section>${assignments}<p class="note">This report uses assignment data saved in this browser preview only.</p></main></body></html>`;
   }
   // Download the formatted Employee Profile report as a standalone HTML file.
@@ -190,7 +208,7 @@
     $("#employee-results").textContent = `Showing ${visible.length} of ${employees.length}`;
     $("#employee-rows").innerHTML = visible.length ? visible.map(row => {
       const counts = getAssignmentCounts(row), hasAssignments = hasAnyAssignments(counts);
-      return `<tr><td>${escapeHtml(row.id)}</td><td><b>${escapeHtml(row.name)}</b></td><td>${escapeHtml(row.department)}</td><td>${escapeHtml(row.designation)}</td><td>${escapeHtml(row.site || "—")}</td><td>${escapeHtml(row.manager_name || "—")}</td><td>${escapeHtml(row.manager_id || "—")}</td><td>${escapeHtml(row.contact || "—")}</td><td>${escapeHtml(row.email || "—")}</td><td class="emp-assignment-count" title="Current browser-preview asset records assigned directly to this employee">${counts.owns}</td><td class="emp-assignment-count" title="Current browser-preview asset records assigned to this employee's reporting team">${counts.team}</td><td><span class="emp-status ${row.status === "Active" ? "" : "exited"}">${escapeHtml(row.status)}</span></td><td><div class="emp-row-actions"><button type="button" class="emp-action-toggle" data-action-toggle="${escapeHtml(row.id)}" aria-haspopup="menu" aria-expanded="false">Actions <span aria-hidden="true">⌄</span></button><div class="emp-action-menu" data-action-menu="${escapeHtml(row.id)}" role="menu" hidden><button type="button" role="menuitem" data-row-action="view" data-employee-id="${escapeHtml(row.id)}">View</button><button type="button" role="menuitem" data-row-action="edit" data-employee-id="${escapeHtml(row.id)}">Edit</button>${row.status === "Exited" ? `<button type="button" role="menuitem" data-row-action="exit-report" data-employee-id="${escapeHtml(row.id)}">Exit Report (Asset Handover Form)</button>` : row.status === "Active" ? `<button type="button" role="menuitem" data-row-action="asset-report" data-employee-id="${escapeHtml(row.id)}" ${hasAssignments ? "" : "disabled aria-disabled=\"true\" title=\"No assignments are recorded for this employee or their team.\""}>Asset Report (Asset Issue Form)${hasAssignments ? "" : " — No assignments available"}</button><button type="button" role="menuitem" class="danger" data-row-action="exit" data-employee-id="${escapeHtml(row.id)}">Exit</button>` : `<button type="button" role="menuitem" class="danger" data-row-action="exit" data-employee-id="${escapeHtml(row.id)}">Exit</button>`}</div></div></td></tr>`;
+      return `<tr><td>${escapeHtml(row.id)}</td><td><b>${escapeHtml(row.name)}</b></td><td>${escapeHtml(row.department)}</td><td>${escapeHtml(row.designation)}</td><td>${escapeHtml(row.site || "—")}</td><td>${escapeHtml(row.manager_name || "—")}</td><td>${escapeHtml(row.manager_id || "—")}</td><td>${escapeHtml(row.contact || "—")}</td><td>${escapeHtml(row.email || "—")}</td><td class="emp-assignment-count" title="Current browser-preview asset records assigned directly to this employee">${counts.owns}</td><td class="emp-assignment-count" title="Current browser-preview asset records assigned to this employee's reporting team">${counts.team}</td><td><span class="emp-status ${row.status === "Active" ? "" : "exited"}">${escapeHtml(row.status)}</span></td><td><div class="emp-row-actions"><button type="button" class="emp-action-toggle" data-action-toggle="${escapeHtml(row.id)}" aria-haspopup="menu" aria-expanded="false">Actions <span aria-hidden="true">⌄</span></button><div class="emp-action-menu" data-action-menu="${escapeHtml(row.id)}" role="menu" hidden><button type="button" role="menuitem" data-row-action="view" data-employee-id="${escapeHtml(row.id)}">View</button><button type="button" role="menuitem" data-row-action="edit" data-employee-id="${escapeHtml(row.id)}">Edit</button>${row.status === "Exited" ? `<button type="button" role="menuitem" data-row-action="exit-report" data-employee-id="${escapeHtml(row.id)}">Exit Report (Asset Handover Form)</button><button type="button" role="menuitem" class="success" data-row-action="reactivate" data-employee-id="${escapeHtml(row.id)}">Reactivate Employee</button>` : row.status === "Active" ? `<button type="button" role="menuitem" data-row-action="asset-report" data-employee-id="${escapeHtml(row.id)}" ${hasAssignments ? "" : "disabled aria-disabled=\"true\" title=\"No assignments are recorded for this employee or their team.\""}>Asset Report (Asset Issue Form)${hasAssignments ? "" : " — No assignments available"}</button><button type="button" role="menuitem" class="danger" data-row-action="exit" data-employee-id="${escapeHtml(row.id)}">Exit</button>` : `<button type="button" role="menuitem" class="danger" data-row-action="exit" data-employee-id="${escapeHtml(row.id)}">Exit</button>`}</div></div></td></tr>`;
     }).join("") : '<tr><td colspan="13" class="emp-empty">No employee records match these filters.</td></tr>';
     // Size the inner scroller to the table heading plus five rendered records.
     const tableWrap = $(".emp-table-wrap"), tableHead = $(".emp-master-table thead");
@@ -227,12 +245,29 @@
     if (selectedManager) { values.manager_name = selectedManager.name; values.manager_id = selectedManager.id; }
     const error = $("#form-error");
     values.status = editingId ? values.status : "Active";
+    const existingRecord=editingId?employees.find(row=>row.id===editingId):null;
+    // Linked assignments and historical snapshots use the Employee ID as their key.
+    if(existingRecord&&values.id!==editingId){
+      const id=editingId.toLowerCase(), sameId=value=>String(value||"").toLowerCase()===id;
+      const historyReferences=value=>value&&typeof value==="object"&&Object.entries(value).some(([key,entry])=>
+        (["employee_id","manager_id","after_manager_id","exit_recipient_id","exit_employee_id"].includes(key)&&sameId(entry))||historyReferences(entry));
+      const linked=assetRecords.some(item=>sameId(item.employee_id)||sameId(item.exit_employee_id))||
+        employees.some(item=>sameId(item.manager_id))||Object.keys(exitReports).some(sameId)||historyReferences(exitReports);
+      if(linked){
+        error.textContent="This Employee ID is linked to assignments, reporting lines, or Exit history. Keep the ID unchanged to preserve those records.";
+        error.classList.add("visible");return;
+      }
+    }
+    if(existingRecord&&((existingRecord.status==="Exited")!==(values.status==="Exited"))){
+      error.textContent="Use Exit or Reactivate Employee in Actions to change the Exited status and preserve assignments.";
+      error.classList.add("visible");return;
+    }
     if (fields.slice(0,4).some(key => !values[key]) || (editingId && !values.status)) { error.textContent = "Employee ID (Legacy), Employee Name, Department, and Designation are required."; error.classList.add("visible"); return; }
     if (employees.some(row => row.id.toLowerCase() === values.id.toLowerCase() && row.id !== editingId)) { error.textContent = "This Employee ID (Legacy) is already in the master."; error.classList.add("visible"); return; }
     if (!departmentOptions.some(value => value.toLowerCase() === values.department.toLowerCase())) departmentOptions.push(values.department);
     if (!designationOptions.some(value => value.toLowerCase() === values.designation.toLowerCase())) designationOptions.push(values.designation);
     if (values.site && !siteOptions.some(value => value.toLowerCase() === values.site.toLowerCase())) siteOptions.push(values.site);
-    if (editingId) { const index = employees.findIndex(row => row.id === editingId); employees[index] = values; }
+    if (editingId) { const index = employees.findIndex(row => row.id === editingId); values.facility_assignments=employees[index].facility_assignments||[]; employees[index] = values; }
     else employees.unshift(values);
     sort = {field:"id", direction:1}; save(); formDialog.close();
   });
@@ -272,14 +307,19 @@
       if(fields.slice(0,4).some(key=>!record[key])){errors.push(`Row ${rowNumber}: a required field is missing.`);return;}
       if(seen.has(record.id.toLowerCase())){errors.push(`Row ${rowNumber}: duplicate Employee ID in this file.`);return;}
       seen.add(record.id.toLowerCase());
+      const existingRecord=employees.find(item=>item.id.toLowerCase()===record.id.toLowerCase());
+      if(existingRecord&&!record.status)record.status=existingRecord.status;
       if(!["active","inactive","exited"].includes(record.status.toLowerCase()))record.status="Active";
       else record.status=record.status[0].toUpperCase()+record.status.slice(1).toLowerCase();
+      if(existingRecord&&((existingRecord.status==="Exited")!==(record.status==="Exited"))){
+        errors.push(`Row ${rowNumber}: use Exit or Reactivate Employee to change the Exited status.`);return;
+      }
       incoming.push(record);
     });
     // Upsert the whole batch before resolving references so a manager can appear after their direct reports.
     incoming.forEach(record=>{
       const existing=employees.findIndex(row=>row.id.toLowerCase()===record.id.toLowerCase());
-      if(existing>=0)employees[existing]=record; else employees.push(record);
+      if(existing>=0){record.facility_assignments=employees[existing].facility_assignments||[];employees[existing]=record;} else employees.push(record);
       if(!departmentOptions.some(value=>value.toLowerCase()===record.department.toLowerCase()))departmentOptions.push(record.department);
       if(!designationOptions.some(value=>value.toLowerCase()===record.designation.toLowerCase()))designationOptions.push(record.designation);
       if(record.site&&!siteOptions.some(value=>value.toLowerCase()===record.site.toLowerCase()))siteOptions.push(record.site);
@@ -355,7 +395,89 @@
     if(action==="asset-report"){if(!hasAnyAssignments(getAssignmentCounts(row)))return;openAssetReportScope(row);return;}
     if(action==="exit"){openExitForm(row);return;}
     if(action==="exit-report"){openExitReport(row);return;}
+    if(action==="reactivate"){
+      const message=exitReports[row.id]
+        ? `Reactivate ${row.name} (${row.id})? Saved assignments and reporting lines will be restored where recorded.`
+        : `Reactivate ${row.name} (${row.id})? No Exit snapshot exists. Existing assignments will be kept, but prior assignments and reporting lines cannot be recovered automatically.`;
+      if(window.confirm(message))reactivateEmployee(row);return;
+    }
   });
+  //-------------- Start Code for safely restoring a mistaken Employee Exit -----------------
+  // Restore direct assignment records, facility assignments, and the saved team reporting structure.
+  function reactivateEmployee(employee){
+    const savedReport=exitReports[employee.id];
+    const report=savedReport||{employee_id:employee.id,employee_name:employee.name,snapshot_missing:true};
+    const previousEmployees=employees.map(item=>({...item,facility_assignments:[...(item.facility_assignments||[])]}));
+    const previousAssetRecords=assetRecords.map(item=>({...item})), previousExitReports={...exitReports};
+    try{
+      const now=new Date().toISOString(), direct=report.own_assets||report.assets||[];
+      // Check the current holder before restoring any record. Later assignments must remain intact.
+      const restorePlan=direct.map(snapshot=>{
+        const recordId=String(snapshot.record_id||""), assetId=String(snapshot.asset_id||"");
+        const matches=assetRecords.map((item,index)=>({item,index})).filter(({item})=>recordId
+          ? String(item.record_id||"")===recordId
+          : assetId&&String(item.asset_id||"")===assetId&&String(item.asset_name||"")===String(snapshot.asset_name||""));
+        const label=assetId||snapshot.asset_name||"unnamed assignment";
+        if(matches.length>1||(!recordId&&!assetId))throw new Error(`Cannot uniquely identify ${label}. Review its assignment first.`);
+        const match=matches[0], current=match?.item;
+        const active=item=>String(item.assignment_status||"Assigned").toLowerCase()!=="returned";
+        const otherActive=assetId&&assetRecords.some((item,index)=>index!==match?.index&&String(item.asset_id||"")===assetId&&active(item));
+        if(otherActive)throw new Error(`${label} has another active assignment. Review its current holder before reactivating.`);
+        if(!current)return {snapshot,index:-1,skip:false};
+        const owner=String(current.employee_id||"").toLowerCase();
+        if(active(current)&&owner===employee.id.toLowerCase())return {snapshot,index:match.index,skip:true};
+        const returned=!active(current)&&String(current.exit_employee_id||current.employee_id||"").toLowerCase()===employee.id.toLowerCase();
+        const transferred=snapshot.exit_disposition==="give"&&active(current)&&String(snapshot.exit_recipient_id||"")&&owner===String(snapshot.exit_recipient_id).toLowerCase();
+        if(!returned&&!transferred)throw new Error(`${label} changed after Exit. Review its current assignment before reactivating.`);
+        return {snapshot,index:match.index,skip:false};
+      });
+      let restoredAssets=0;
+      restorePlan.forEach(({snapshot,index,skip})=>{
+        if(skip)return;
+        const restored={...snapshot};
+        delete restored.exit_disposition; delete restored.exit_recipient_id; delete restored.exit_recipient_name;
+        delete restored.returned_at; delete restored.exit_employee_id;
+        if(!restored.assignment_status||restored.assignment_status==="Returned")restored.assignment_status="Assigned";
+        if(index>=0)assetRecords[index]=restored;else assetRecords.push(restored);
+        restoredAssets++;
+      });
+      let restoredTeamMembers=0, legacyTeamNote="";
+      if(Array.isArray(report.team_reporting_snapshot)&&report.team_incharge?.employee_id){
+        report.team_reporting_snapshot.forEach(snapshot=>{
+          const member=employees.find(item=>item.id===snapshot.employee_id);
+          if(!member)throw new Error(`Team member ${snapshot.employee_id} is missing. Review the reporting lines first.`);
+          const matchesManager=(id,name)=>id
+            ? String(member.manager_id||"").toLowerCase()===String(id).toLowerCase()
+            : !member.manager_id&&String(member.manager_name||"").toLowerCase()===String(name||"").toLowerCase();
+          if(matchesManager(snapshot.manager_id,snapshot.manager_name))return;
+          const expectedId=Object.hasOwn(snapshot,"after_manager_id")?snapshot.after_manager_id:report.team_incharge.employee_id;
+          const expectedName=Object.hasOwn(snapshot,"after_manager_name")?snapshot.after_manager_name:report.team_incharge.employee_name;
+          if(!matchesManager(expectedId,expectedName))throw new Error(`The reporting line for ${member.name} changed after Exit. Review it first.`);
+          member.manager_id=String(snapshot.manager_id||"");member.manager_name=String(snapshot.manager_name||"");restoredTeamMembers++;
+        });
+      }else if(!Array.isArray(report.team_reporting_snapshot)&&report.team_incharge?.employee_id){
+        const savedTeamHolders=new Set((report.team_assets||[]).map(item=>String(item.employee_id||"")).filter(Boolean));
+        employees.filter(member=>savedTeamHolders.has(member.id)&&member.manager_id===report.team_incharge.employee_id).forEach(member=>{member.manager_id=employee.id;member.manager_name=employee.name;restoredTeamMembers++;});
+        legacyTeamNote=" Older Exit snapshots do not include every prior reporting line; team members with saved team asset records were restored where identifiable.";
+      }
+      const facilitySnapshot=Array.isArray(report.facilities_before_exit)?report.facilities_before_exit:[
+        ...(report.facilities_returned||[]),...(report.facilities_to_disable||[])
+      ].map(name=>({name,status:"Active"}));
+      if(savedReport)employee.facility_assignments=facilitySnapshot.map(item=>({...item,status:"Active",reactivated_at:now}));
+      employee.status="Active";
+      exitReports={...exitReports,[employee.id]:{...report,reactivation_history:[...(report.reactivation_history||[]),{reactivated_at:now,snapshot_missing:!savedReport,restored_assets:restoredAssets,restored_facilities:(employee.facility_assignments||[]).map(item=>item.name),restored_team_members:restoredTeamMembers}]}};
+      if(!save({silent:true}))throw new Error("Browser storage blocked the save. Check this site's local storage settings, then retry.");
+      alert(savedReport
+        ? `${employee.name} is Active again. Restored ${restoredAssets} direct assignment record(s), ${(employee.facility_assignments||[]).length} facility assignment(s), and ${restoredTeamMembers} team reporting line(s).${legacyTeamNote}`
+        : `${employee.name} is Active again. Existing assignments were kept. No Exit snapshot was available to recover earlier assignments.`);
+    }catch(error){
+      employees=previousEmployees;assetRecords=previousAssetRecords;exitReports=previousExitReports;
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify({employees,departments:departmentOptions,designations:designationOptions,sites:siteOptions,lookupShortNames,assetRecords,exitReports}));}catch(rollbackError){console.error("Could not restore browser preview state after reactivation failure.",rollbackError);}
+      try{render();}catch(renderError){console.error("Employee list refresh failed after reactivation failure.",renderError);}
+      alert(`Employee reactivation could not be saved: ${error.message||"Unexpected error. Check the browser console for details."}`);
+    }
+  }
+  //-------------- End Code for safely restoring a mistaken Employee Exit -------------------
   // Close any row menu and keep its trigger's accessible state in sync.
   function closeActionMenus(){document.querySelectorAll("[data-action-menu]").forEach(menu=>{menu.hidden=true;menu.style.position="";menu.style.left="";menu.style.top="";menu.style.width="";menu.style.zIndex="";const trigger=document.querySelector(`[data-action-toggle="${CSS.escape(menu.dataset.actionMenu)}"]`);if(trigger){trigger.setAttribute("aria-expanded","false");trigger.closest(".emp-row-actions").appendChild(menu);}});}
   // Toggle a single employee row menu while closing any other open menu.
@@ -411,7 +533,7 @@
   // Render assignment records separately for the employee and their reporting team in the exit form.
   function exitAssignmentGroup(title,records,team=false){const body=records.length?`<ul class="emp-hold-list">${records.map(item=>{const owner=team?employees.find(person=>person.id.toLowerCase()===String(item.employee_id||"").toLowerCase()):null,disposition=item.exit_disposition==="give"?` · Transferred to ${escapeHtml(item.exit_recipient_name||item.employee_name||"another employee")}`:item.exit_disposition==="return"?" · Return (In Store)":"";return `<li><b>${escapeHtml(item.asset_name||"Asset")}</b>${item.asset_id?` · ${escapeHtml(item.asset_id)}`:""}<small>${escapeHtml(item.category||"Asset")}${team?` · Held by ${escapeHtml(owner?.name||item.employee_name||"Team member")} (${escapeHtml(item.employee_id||"—")})`:""} · issued ${escapeHtml(item.issue_date||"—")}${disposition}</small>${item.notes?`<small>${escapeHtml(item.notes)}</small>`:""}</li>`;}).join("")}</ul>`:`<p class="emp-action-note">Nothing is assigned ${team?"to this employee’s team":"directly to this employee"}.</p>`;return `<section class="emp-exit-assignment-group"><h4>${escapeHtml(title)}</h4>${body}</section>`;}
   // Open exit review and show the employee identity and current assignment snapshot before confirmation.
-  function openExitForm(row){if(row.status==="Exited"){openExitReport(row);return;}const exitForm=$("#exit-form"),counts=getAssignmentCounts(row);exitForm.reset();exitForm.dataset.employeeId=row.id;exitForm.elements.exit_date.value=localDateInputValue();$("#exit-employee").textContent=`${row.name} · ${row.id}`;$("#exit-employee-details").innerHTML=`<div><dt>Employee Name</dt><dd>${escapeHtml(row.name)}</dd></div><div><dt>Employee ID</dt><dd>${escapeHtml(row.id)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(row.designation)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(row.department)}</dd></div>`;const activeChoices=employees.filter(item=>item.status==="Active"&&item.id!==row.id).slice().sort((a,b)=>a.name.localeCompare(b.name)).map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} (${escapeHtml(item.department)})</option>`).join("");$("#exit-own-holdings").innerHTML=counts.ownAssets.length?counts.ownAssets.map((item,index)=>`<li class="emp-exit-holding-row" data-asset-record-id="${escapeHtml(item.record_id||String(index))}"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(item.asset_id||item.category||"Asset")}${item.issue_date?` · issued ${escapeHtml(item.issue_date)}`:""}</small></div><div class="emp-exit-holding-action"><label><input type="radio" name="exit_disposition_${index}" value="return" data-exit-disposition checked> Return (In Store)</label><label><input type="radio" name="exit_disposition_${index}" value="give" data-exit-disposition> Transfer to another employee</label><select data-exit-recipient aria-label="Select receiving employee" disabled><option value="">Select employee...</option>${activeChoices}</select></div></li>`).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded directly for this employee. Mark Mobile or SIM as N/A below if shared or held under another employee.</li>`;$("#exit-team-holdings").innerHTML=counts.teamAssets.length?counts.teamAssets.map(item=>{const owner=employees.find(person=>person.id.toLowerCase()===String(item.employee_id||"").toLowerCase());return `<li class="emp-exit-holding-row"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(item.asset_id||item.category||"Asset")} · Held by ${escapeHtml(owner?.name||item.employee_name||"Team member")} (${escapeHtml(item.employee_id||"—")})</small></div><span class="emp-exit-team-state">Continues with holder</span></li>`;}).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded for this employee’s team. Shared or manager-held Mobile/SIM can be marked N/A below.</li>`;$("#exit-incharge").innerHTML=`<option value="">(Optional) Keep current reporting lines</option>${activeChoices}`;const facilities=["Email Login","ERP/Tally Access","VPN Access","Building Access Card","Phone / Extension","Mobile","SIM Card","Shared Drive / Mail Group"];$("#exit-facility-list").innerHTML=`<legend>Facilities to Disable <span>(revoke access or return company items)</span></legend>${facilities.map((name,index)=>{const returned=name==="Mobile"||name==="SIM Card",action=returned?"return":"revoke",label=returned?"Return":"Revoke",inputName=returned?"facilities_returned":"facilities_disabled";return `<div class="emp-facility-row"><b>${escapeHtml(name)}</b><label><input type="checkbox" name="${inputName}" value="${escapeHtml(name)}" data-facility-action="${action}"> ${label}</label><label><input type="checkbox" name="facilities_na" value="${escapeHtml(name)}" data-facility-action="na"> N/A</label><span class="emp-facility-state" data-facility-state="${index}">Active</span></div>`;}).join("")}`;$("#exit-dialog").showModal();}
+  function openExitForm(row){if(row.status==="Exited"){openExitReport(row);return;}const exitForm=$("#exit-form"),counts=getAssignmentCounts(row);exitForm.reset();exitForm.dataset.employeeId=row.id;exitForm.elements.exit_date.value=localDateInputValue();$("#exit-employee").textContent=`${row.name} · ${row.id}`;$("#exit-employee-details").innerHTML=`<div><dt>Employee Name</dt><dd>${escapeHtml(row.name)}</dd></div><div><dt>Employee ID</dt><dd>${escapeHtml(row.id)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(row.designation)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(row.department)}</dd></div>`;const activeChoices=employees.filter(item=>item.status==="Active"&&item.id!==row.id).slice().sort((a,b)=>a.name.localeCompare(b.name)).map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} (${escapeHtml(item.department)})</option>`).join("");$("#exit-own-holdings").innerHTML=counts.ownAssets.length?counts.ownAssets.map((item,index)=>`<li class="emp-exit-holding-row" data-asset-record-id="${escapeHtml(item.record_id||String(index))}"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(item.asset_id||item.category||"Asset")}${item.issue_date?` · issued ${escapeHtml(item.issue_date)}`:""}</small></div><div class="emp-exit-holding-action"><label><input type="radio" name="exit_disposition_${index}" value="return" data-exit-disposition checked> Return (In Store)</label><label><input type="radio" name="exit_disposition_${index}" value="give" data-exit-disposition> Transfer to another employee</label><select data-exit-recipient aria-label="Select receiving employee" disabled><option value="">Select employee...</option>${activeChoices}</select></div></li>`).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded directly for this employee. Mark Mobile or SIM as N/A below if shared or held under another employee.</li>`;$("#exit-team-holdings").innerHTML=counts.teamAssets.length?counts.teamAssets.map(item=>{const owner=employees.find(person=>person.id.toLowerCase()===String(item.employee_id||"").toLowerCase());return `<li class="emp-exit-holding-row"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(item.asset_id||item.category||"Asset")} · Held by ${escapeHtml(owner?.name||item.employee_name||"Team member")} (${escapeHtml(item.employee_id||"—")})</small></div><span class="emp-exit-team-state">Continues with holder</span></li>`;}).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded for this employee’s team. Shared or manager-held Mobile/SIM can be marked N/A below.</li>`;$("#exit-incharge").innerHTML=`<option value="">(Optional) Keep current reporting lines</option>${activeChoices}`;const facilities=["Email Login","ERP/Remote & Tally Access","VPN/Mobile & Laptop Internet Access","Building Access Card","Phone / Extension","Mobile","SIM Card","Shared Drive / Mail Group"];$("#exit-facility-list").innerHTML=`<legend>Facilities to Disable <span>(revoke access or return company items)</span></legend>${facilities.map((name,index)=>{const returned=name==="Mobile"||name==="SIM Card",action=returned?"return":"revoke",label=returned?"Return":"Revoke",inputName=returned?"facilities_returned":"facilities_disabled";return `<div class="emp-facility-row"><b>${escapeHtml(name)}</b><label><input type="checkbox" name="${inputName}" value="${escapeHtml(name)}" data-facility-action="${action}"> ${label}</label><label><input type="checkbox" name="facilities_na" value="${escapeHtml(name)}" data-facility-action="na"> N/A</label><span class="emp-facility-state" data-facility-state="${index}">Active</span></div>`;}).join("")}`;$("#exit-dialog").showModal();}
   //-------------- Start Code for Mobile policy follow-up and facility status controls -----------------
   // Add the reusable factory-reset checklist to the exit form without duplicating it in the template.
   $("#exit-facility-list").after($("#mobile-reset-followup-template").content.cloneNode(true));
@@ -421,13 +543,213 @@
   $("#exit-form").addEventListener("reset",()=>{const resetFollowup=$("#mobile-reset-followup");if(resetFollowup){resetFollowup.hidden=true;resetFollowup.querySelector('[name="mobile_factory_reset_returned"]').checked=false;}});
   //-------------- End Code for Mobile policy follow-up and facility status controls -------------------
   // Save required exit details, selected facility revocations, and separate Own/Team assignment snapshots.
-  $("#exit-form").addEventListener("submit",event=>{event.preventDefault();const employee=employees.find(item=>item.id===event.currentTarget.dataset.employeeId);if(!employee)return;const formData=new FormData(event.currentTarget),data=Object.fromEntries(formData),counts=getAssignmentCounts(employee),handoverAt=new Date().toISOString(),dispositions=[];for(const row of $$("#exit-own-holdings .emp-exit-holding-row")){const assetRecordId=row.dataset.assetRecordId,selected=row.querySelector("[data-exit-disposition]:checked"),action=selected?.value||"return",recipientId=action==="give"?row.querySelector("[data-exit-recipient]")?.value||"":"",record=assetRecords.find(item=>String(item.record_id||"")===assetRecordId);if(action==="give"&&!recipientId){alert("Select the receiving employee for each holding marked for transfer.");return;}if(record){const snapshot={...record,exit_disposition:action,exit_recipient_id:recipientId||"",exit_recipient_name:employees.find(item=>item.id===recipientId)?.name||""};dispositions.push(snapshot);if(action==="give"){const recipient=employees.find(item=>item.id===recipientId);record.employee_id=recipient.id;record.employee_name=recipient.name;record.assignment_status="Assigned";}else{record.assignment_status="Returned";record.returned_at=handoverAt;record.exit_employee_id=employee.id;}}}const directReports=employees.filter(item=>item.id!==employee.id&&(String(item.manager_id||"").toLowerCase()===employee.id.toLowerCase()||(!item.manager_id&&String(item.manager_name||"").trim().toLowerCase()===employee.name.toLowerCase()))),newIncharge=employees.find(item=>item.id===String(data.team_incharge_id||""));if(newIncharge)directReports.forEach(item=>{item.manager_id=newIncharge.id;item.manager_name=newIncharge.name;});exitReports[employee.id]={employee_id:employee.id,employee_name:employee.name,department:employee.department,designation:employee.designation,site:employee.site,exit_date:String(data.exit_date),reason:String(data.reason).trim(),remarks:String(data.remarks||"").trim(),facilities_to_disable:formData.getAll("facilities_disabled").map(String),facilities_returned:formData.getAll("facilities_returned").map(String),facilities_not_applicable:formData.getAll("facilities_na").map(String),assignment_categories_not_applicable:formData.getAll("assignment_na").map(String),mobile_factory_reset_returned:formData.has("mobile_factory_reset_returned"),own_assets:dispositions,team_assets:counts.teamAssets.map(item=>({...item})),assets:dispositions,team_incharge:newIncharge?{employee_id:newIncharge.id,employee_name:newIncharge.name}:null,handover_at:handoverAt,recorded_at:handoverAt};employee.status="Exited";save();$("#exit-dialog").close();});
+  // Route the Exit confirmation button through explicit validation and a native form submission.
+  const confirmExitButton = $("#exit-form button[type=submit]");
+  confirmExitButton.type = "button";
+  confirmExitButton.id = "confirm-exit";
+  confirmExitButton.addEventListener("click", () => {
+    const exitForm = $("#exit-form");
+    try {
+      if (!exitForm.reportValidity()) return;
+      if (typeof exitForm.requestSubmit === "function") {
+        exitForm.requestSubmit();
+      } else {
+        exitForm.dispatchEvent(new Event("submit", {bubbles:true, cancelable:true}));
+      }
+    } catch (error) {
+      console.error("Employee Exit submission could not be started.", error);
+      alert(`Exit submission could not be started: ${error.message || "Please reload the Employee page and try again."}`);
+    }
+  });
+  //-------------- End Code for explicit Employee Exit validation and submission -----------------
+  $("#exit-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const exitForm = event.currentTarget;
+    const previousEmployees = employees.map(item => ({...item}));
+    const previousAssetRecords = assetRecords.map(item => ({...item}));
+    const previousExitReports = {...exitReports};
+    try {
+      const employee = employees.find(item => item.id === exitForm.dataset.employeeId);
+      if (!employee) {
+        alert("This employee record could not be found. Close and reopen the Exit form, then try again.");
+        return;
+      }
+      const formData = new FormData(exitForm);
+      const data = Object.fromEntries(formData);
+      const counts = getAssignmentCounts(employee);
+      const handoverAt = new Date().toISOString();
+      const dispositions = [];
+      // Validate every choice before changing any assignment.
+      const dispositionPlan=$$("#exit-own-holdings .emp-exit-holding-row").map(row=>{
+        const assetRecordId = row.dataset.assetRecordId;
+        const selected = row.querySelector("[data-exit-disposition]:checked");
+        const action = selected?.value || "return";
+        const recipientId = action === "give" ? row.querySelector("[data-exit-recipient]")?.value || "" : "";
+        const record = assetRecords.find(item => String(item.record_id || "") === assetRecordId);
+        const recipient=action==="give"?employees.find(item=>item.id===recipientId&&item.status==="Active"&&item.id!==employee.id):null;
+        if(!record)throw new Error("An assignment is missing. Close and reopen the Exit form.");
+        if(action==="give"&&!recipient)throw new Error("Select an active receiving employee for each holding marked for transfer.");
+        return {record,action,recipientId,recipient};
+      });
+      for (const {record,action,recipientId,recipient} of dispositionPlan) {
+          const snapshot = {...record, exit_disposition:action, exit_recipient_id:recipientId, exit_recipient_name:recipient?.name || ""};
+          dispositions.push(snapshot);
+          if (action === "give") {
+            record.employee_id = recipient.id;
+            record.employee_name = recipient.name;
+            record.assignment_status = "Assigned";
+          } else {
+            record.assignment_status = "Returned";
+            record.returned_at = handoverAt;
+            record.exit_employee_id = employee.id;
+          }
+      }
+      const directReports = employees.filter(item => item.id !== employee.id && (
+        String(item.manager_id || "").toLowerCase() === employee.id.toLowerCase() ||
+        (!item.manager_id && String(item.manager_name || "").trim().toLowerCase() === employee.name.toLowerCase())
+      ));
+      const newIncharge = employees.find(item => item.id === String(data.team_incharge_id || ""));
+      if(data.team_incharge_id&&(!newIncharge||newIncharge.status!=="Active"||newIncharge.id===employee.id))throw new Error("Select an active new Incharge / HOD.");
+      // If a team member becomes the new incharge, lift them out of the old reporting chain first.
+      const managerOf=member=>{
+        const byId=employees.find(item=>item.id.toLowerCase()===String(member.manager_id||"").toLowerCase());
+        if(byId)return byId;
+        const byName=employees.filter(item=>item.name.toLowerCase()===String(member.manager_name||"").trim().toLowerCase());
+        return byName.length===1?byName[0]:null;
+      };
+      const isInTeam=member=>{
+        const visited=new Set();
+        for(let current=member;current&&!visited.has(current.id);current=managerOf(current)){
+          if(current.id===employee.id)return true;
+          visited.add(current.id);
+        }
+        return false;
+      };
+      const promote=Boolean(newIncharge&&isInTeam(newIncharge));
+      const affected=[...directReports];
+      if(promote&&!affected.some(item=>item.id===newIncharge.id))affected.push(newIncharge);
+      const teamReportingSnapshot=affected.map(item=>({employee_id:item.id,manager_id:item.manager_id,manager_name:item.manager_name}));
+      if(newIncharge){
+        directReports.filter(item=>item.id!==newIncharge.id).forEach(item=>{item.manager_id=newIncharge.id;item.manager_name=newIncharge.name;});
+        if(promote){newIncharge.manager_id=employee.manager_id;newIncharge.manager_name=employee.manager_name;}
+      }
+      teamReportingSnapshot.forEach(snapshot=>{
+        const member=employees.find(item=>item.id===snapshot.employee_id);
+        snapshot.after_manager_id=member.manager_id;snapshot.after_manager_name=member.manager_name;
+      });
+      const facilitiesBeforeExit=employee.facility_assignments?.length?employee.facility_assignments.map(item=>({...item})):[...formData.getAll("facilities_returned"),...formData.getAll("facilities_disabled")].map(name=>({name:String(name),status:"Active"}));
+      const previousExit=exitReports[employee.id], priorExitSnapshots=[...(previousExit?.prior_exit_snapshots||[])];
+      if(previousExit){const {prior_exit_snapshots,...previousSnapshot}=previousExit;priorExitSnapshots.push(previousSnapshot);}
+      exitReports[employee.id] = {
+        employee_id:employee.id, employee_name:employee.name, department:employee.department,
+        designation:employee.designation, site:employee.site, manager_name:employee.manager_name, manager_id:employee.manager_id, exit_date:String(data.exit_date),
+        reason:String(data.reason).trim(), remarks:String(data.remarks || "").trim(),
+        facilities_to_disable:formData.getAll("facilities_disabled").map(String),
+        facilities_returned:formData.getAll("facilities_returned").map(String),
+        facilities_not_applicable:formData.getAll("facilities_na").map(String),
+        assignment_categories_not_applicable:formData.getAll("assignment_na").map(String),
+        mobile_factory_reset_returned:formData.has("mobile_factory_reset_returned"),
+        own_assets:dispositions, team_assets:counts.teamAssets.map(item => ({...item})),
+        assets:dispositions,
+        team_incharge:newIncharge ? {employee_id:newIncharge.id, employee_name:newIncharge.name} : null,
+        team_reporting_snapshot:teamReportingSnapshot, facilities_before_exit:facilitiesBeforeExit,
+        prior_exit_snapshots:priorExitSnapshots,
+        handover_at:handoverAt, recorded_at:handoverAt
+      };
+      employee.status = "Exited";
+      employee.facility_assignments=[];
+      if (!save({silent:true})) throw new Error("Browser storage blocked the save. Check this site’s local storage settings, then retry.");
+      $("#exit-dialog").close();
+      alert(`Exit details saved for ${employee.name}. Employee status is now Exited.`);
+    } catch (error) {
+      console.error("Employee Exit save failed.", error);
+      employees = previousEmployees;
+      assetRecords = previousAssetRecords;
+      exitReports = previousExitReports;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({employees, departments:departmentOptions, designations:designationOptions, sites:siteOptions, lookupShortNames, assetRecords, exitReports}));
+      } catch (rollbackError) {
+        console.error("Could not restore browser preview state after Exit save failure.", rollbackError);
+      }
+      try { render(); } catch (renderError) { console.error("Employee list refresh failed after Exit save failure.", renderError); }
+      alert(`Exit details could not be saved: ${error.message || "Unexpected error. Check the browser console for details."}`);
+    }
+  });
+  // Scroll a missing required value into view so browser validation feedback is visible in the dialog.
+  $("#exit-form").addEventListener("invalid", event => event.target.scrollIntoView({block:"center", behavior:"smooth"}), true);
   // Render the saved exit snapshot as the post-exit Asset Handover Form report.
   function openExitReport(employee){const report=exitReports[employee.id];$("#exit-report-title").textContent=`Exit Report · ${employee.name}`;$("#exit-report-content").innerHTML=report?`<dl class="emp-profile-grid"><div><dt>Employee ID</dt><dd>${escapeHtml(report.employee_id)}</dd></div><div><dt>Employee Name</dt><dd>${escapeHtml(report.employee_name)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(report.department)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(report.designation)}</dd></div><div><dt>Site / Location</dt><dd>${escapeHtml(report.site||"—")}</dd></div><div><dt>Exit Date</dt><dd>${escapeHtml(report.exit_date)}</dd></div><div><dt>Exit Reason</dt><dd>${escapeHtml(report.reason||"—")}</dd></div><div><dt>Handover Remarks</dt><dd>${escapeHtml(report.remarks||"—")}</dd></div></dl><h3>Asset handover snapshot</h3>${report.assets.length?`<ul class="emp-hold-list">${report.assets.map(item=>`<li><b>${escapeHtml(item.asset_name)}</b>${item.asset_id?` · ${escapeHtml(item.asset_id)}`:""}<small>${escapeHtml(item.category||"Asset")} · issued ${escapeHtml(item.issue_date||"—")}</small>${item.notes?`<small>${escapeHtml(item.notes)}</small>`:""}</li>`).join("")}</ul>`:"<p>No issued asset records were saved at the time of exit.</p>"}`:`<p class="emp-action-note">This employee is marked Exited, but no exit snapshot was captured. Use the Exit action before changing status to Exited to create a complete report.</p>`;$("#exit-report-dialog").showModal();}
-  //-------------- Start Code for displaying the saved exit assignment and facilities snapshot -----------------
-  // Replace the legacy single-list exit summary with separately grouped Own and Team holdings.
-  function openExitReport(employee){const report=exitReports[employee.id];$("#exit-report-title").textContent=`Exit Report · ${employee.name}`;$("#exit-report-content").innerHTML=report?`<dl class="emp-profile-grid"><div><dt>Employee ID</dt><dd>${escapeHtml(report.employee_id)}</dd></div><div><dt>Employee Name</dt><dd>${escapeHtml(report.employee_name)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(report.department)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(report.designation)}</dd></div><div><dt>Exit Date</dt><dd>${escapeHtml(formatReportDate(report.exit_date))}</dd></div><div><dt>Reason of Exit</dt><dd>${escapeHtml(report.reason||"—")}</dd></div>${report.team_incharge?`<div><dt>New Incharge / HOD</dt><dd>${escapeHtml(report.team_incharge.employee_name)} (${escapeHtml(report.team_incharge.employee_id)})</dd></div>`:""}</dl><h3>Assignment snapshot</h3>${exitAssignmentGroup("Direct assignments",report.own_assets||report.assets||[])}${exitAssignmentGroup("Team assignments",report.team_assets||[],true)}${report.assignment_categories_not_applicable?.length?`<h3>Assignment categories marked N/A</h3><ul class="emp-hold-list">${report.assignment_categories_not_applicable.map(value=>`<li>${escapeHtml(value)} — N/A</li>`).join("")}</ul>`:""}${report.facilities_returned?.length?`<h3>Facilities / items returned</h3><ul class="emp-hold-list">${report.facilities_returned.map(value=>`<li>${escapeHtml(value)} — Returned</li>`).join("")}</ul>`:""}${report.mobile_factory_reset_returned?`<p class="emp-action-note">Mobile handset: factory reset completed and handset returned to the employee after HR/Admin confirmation email.</p>`:""}<h3>Facilities to Disable</h3>${report.facilities_to_disable?.length?`<ul class="emp-hold-list">${report.facilities_to_disable.map(value=>`<li>${escapeHtml(value)} — Revoked</li>`).join("")}</ul>`:"<p class=\"emp-action-note\">No facilities were selected for revocation.</p>"}${report.facilities_not_applicable?.length?`<h4>Facilities marked N/A</h4><ul class="emp-hold-list">${report.facilities_not_applicable.map(value=>`<li>${escapeHtml(value)} — N/A</li>`).join("")}</ul>`:""}`:`<p class="emp-action-note">This employee is marked Exited, but no exit snapshot was captured. Use the Exit action before changing status to Exited to create a complete report.</p>`;$("#exit-report-dialog").showModal();}
-  //-------------- End Code for displaying the saved exit assignment and facilities snapshot -------------------
+  //-------------- Start Code for Employee Exit Handover hardcopy print form -----------------
+  // Build an A4 handover report from the immutable browser-local exit snapshot (never live asset data).
+  function buildExitHandoverPrintHtml(report){
+    const printAt=new Date(), stamped=report.handover_at?new Date(report.handover_at):null;
+    const pad=value=>String(value).padStart(2,"0"), dateTime=value=>value&&!Number.isNaN(value.getTime())?`${pad(value.getDate())}-${pad(value.getMonth()+1)}-${value.getFullYear()} ${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`:"—";
+    const issueStamp=stamped?`${pad(stamped.getDate())}${pad(stamped.getMonth()+1)}${stamped.getFullYear()}${pad(stamped.getHours())}${pad(stamped.getMinutes())}${pad(stamped.getSeconds())}`:"NO-TIMESTAMP";
+    const formNo=`AHF-${issueStamp}`, esc=escapeHtml;
+    const row=(item,index,team=false)=>{
+      const holder=team?`<td>${esc(item.employee_name||item.employee_id||"Team member")}${item.employee_id?`<small>${esc(item.employee_id)}</small>`:""}</td>`:"";
+      const disposition=team?"Continues with holder":item.exit_disposition==="give"?`Transferred to ${item.exit_recipient_name||"another employee"}`:"Returned to store";
+      return `<tr><td>${index+1}</td><td>${esc(item.asset_id||"—")}</td><td>${esc(item.asset_name||"Asset")}${item.category?`<small>${esc(item.category)}</small>`:""}</td>${holder}<td>${esc(item.issue_date||"—")}</td><td>${esc(disposition)}</td><td>${esc(item.notes||"")}</td></tr>`;
+    };
+    const table=(title,items,team=false)=>`<section><h2>${esc(title)}</h2>${items?.length?`<table><thead><tr><th>#</th><th>Asset ID</th><th>Asset / Category</th>${team?"<th>Current Holder</th>":""}<th>Issue Date</th><th>Handover / Disposition</th><th>Notes</th></tr></thead><tbody>${items.map((item,index)=>row(item,index,team)).join("")}</tbody></table>`:`<p class="empty">No items were recorded in this section at exit.</p>`}</section>`;
+    const list=(title,items,status)=>items?.length?`<section><h2>${esc(title)}</h2><table><thead><tr><th>Facility / Item</th><th>Status</th></tr></thead><tbody>${items.map(item=>`<tr><td>${esc(item)}</td><td>${esc(status)}</td></tr>`).join("")}</tbody></table></section>`:"";
+    const summary=`<table class="summary"><tbody><tr><td><small>EMPLOYEE ID</small><b>${esc(report.employee_id)}</b></td><td><small>EMPLOYEE NAME</small><b>${esc(report.employee_name)}</b></td><td><small>DEPARTMENT</small><b>${esc(report.department)}</b></td></tr><tr><td><small>DESIGNATION</small><b>${esc(report.designation)}</b></td><td><small>SITE / LOCATION</small><b>${esc(report.site||"—")}</b></td><td><small>EXIT DATE / REASON</small><b>${esc(formatReportDate(report.exit_date))} · ${esc(report.reason||"—")}</b></td></tr>${report.team_incharge?`<tr><td colspan="3"><small>NEW INCHARGE / HOD</small><b>${esc(report.team_incharge.employee_name)} (${esc(report.team_incharge.employee_id)})</b></td></tr>`:""}</tbody></table>`;
+    const remark=report.remarks?`<section><h2>Exit Remarks / Notes</h2><div class="remarks">${esc(report.remarks)}</div></section>`:"";
+    const reset=report.mobile_factory_reset_returned?`<section><h2>Mobile Backup &amp; Reset</h2><p>Backup completed; factory reset completed; handset returned to employee after HR/Admin confirmation email.</p></section>`:"";
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asset Handover Form · ${esc(report.employee_id)}</title><style>*{box-sizing:border-box}body{margin:0;padding:18px;background:#e8e9eb;color:#202124;font:12px/1.4 Arial,sans-serif}.sheet{max-width:1000px;margin:auto;padding:28px;background:#fff;box-shadow:0 4px 18px #0002}.head{display:flex;justify-content:space-between;gap:20px;padding-bottom:14px;border-bottom:3px solid #242424}.brand b{display:block;font-size:20px}.meta{text-align:right}.meta h1{margin:0;color:#203d68;font-size:19px}.meta p{margin:4px 0}.summary{margin:12px 0}.summary td{width:33.3%;padding:8px}.summary small,.summary b{display:block}.summary small{font-size:9px;color:#656971}.summary b{margin-top:3px}h2{margin:16px 0 0;padding:7px 9px;background:#171717;color:#fff;font-size:12px;text-transform:uppercase;print-color-adjust:exact;-webkit-print-color-adjust:exact}table{width:100%;border-collapse:collapse}th,td{border:1px solid #9da1a8;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eef0f2;font-size:9px;text-transform:uppercase}td small{display:block;color:#62666d}.empty,.remarks{margin:0;padding:10px;border:1px solid #c9ccd1;color:#62666d}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:58px;text-align:center}.signatures div{padding-top:7px;border-top:1px solid #555}.footer{display:flex;justify-content:space-between;margin-top:18px;padding-top:7px;border-top:1px solid #bbb;color:#73777e;font-size:9px}.actions{position:sticky;top:0;display:flex;justify-content:flex-end;gap:8px;padding:10px;background:#252832}.actions button{padding:8px 13px;border:0;border-radius:6px;background:#8467d9;color:#fff;font-weight:bold;cursor:pointer}.actions button+button{background:#555}@page{size:A4 landscape;margin:12mm}@media print{body{padding:0;background:#fff;font-size:10px}.sheet{max-width:none;padding:0;box-shadow:none}.actions{display:none}section,table,.head,.signatures{break-inside:avoid}}</style></head><body><nav class="actions"><button onclick="window.print()">Print Report</button><button onclick="window.close()">Close Tab</button></nav><main class="sheet"><header class="head"><div class="brand"><b>OC Specialities Pvt. Ltd.</b><span>Chemistry can be redefined !</span></div><div class="meta"><h1>ASSET HANDOVER FORM</h1><p><b>Form No:</b> ${esc(formNo)}</p><p><b>Handover Date / Time:</b> ${esc(dateTime(stamped))}</p><p><b>Print Date / Time:</b> ${esc(dateTime(printAt))}</p></div></header><section><h2>Employee Details (Exiting)</h2>${summary}</section>${table("Direct Assignments — Handover / Disposition",report.own_assets||report.assets||[])}${table("Team Assignments — For Reference",report.team_assets||[],true)}${list("Facilities / Items Returned",report.facilities_returned,"Returned")}${reset}${list("Facilities Disabled / Revoked",report.facilities_to_disable,"Revoked")}${list("Facilities Marked Not Applicable",report.facilities_not_applicable,"N/A")}${list("Assignment Categories Marked Not Applicable",report.assignment_categories_not_applicable,"N/A")}${remark}<section><h2>Additional Remarks / Notes (IT / HR / Admin)</h2><div class="remarks" style="min-height:60px">&nbsp;</div></section><section class="signatures"><div>Employee<br>Signature &amp; Date</div><div>Received By (IT / Admin)<br>Signature &amp; Date</div><div>Authorised By / HR<br>Signature &amp; Date</div></section><footer class="footer"><span>AMS · Generated electronically</span><span>Internal Ref: ${esc(formNo)}</span></footer></main></body></html>`;
+  }
+  // Display the saved exit snapshot and connect its employee ID to the print action.
+  /*
+  function openExitReport(employee){const report=exitReports[employee.id],dialog=$("#exit-report-dialog");dialog.dataset.employeeId=employee.id;$("#print-exit-report").hidden=!report;$("#exit-report-title").textContent=`Exit Report · ${employee.name}`;$("#exit-report-content").innerHTML=report?`<dl class="emp-profile-grid"><div><dt>Employee ID</dt><dd>${escapeHtml(report.employee_id)}</dd></div><div><dt>Employee Name</dt><dd>${escapeHtml(report.employee_name)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(report.department)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(report.designation)}</dd></div><div><dt>Exit Date</dt><dd>${escapeHtml(formatReportDate(report.exit_date))}</dd></div><div><dt>Reason of Exit</dt><dd>${escapeHtml(report.reason||"—")}</dd></div>${report.team_incharge?`<div><dt>New Incharge / HOD</dt><dd>${escapeHtml(report.team_incharge.employee_name)} (${escapeHtml(report.team_incharge.employee_id)})</dd></div>`:""}</dl><h3>Assignment snapshot</h3>${exitAssignmentGroup("Direct assignments",report.own_assets||report.assets||[])}${exitAssignmentGroup("Team assignments",report.team_assets||[],true)}${report.assignment_categories_not_applicable?.length?`<h3>Assignment categories marked N/A</h3><ul class="emp-hold-list">${report.assignment_categories_not_applicable.map(value=>`<li>${escapeHtml(value)} — N/A</li>`).join("")}</ul>`:""}${report.facilities_returned?.length?`<h3>Facilities / items returned</h3><ul class="emp-hold-list">${report.facilities_returned.map(value=>`<li>${escapeHtml(value)} — Returned</li>`).join("")}</ul>`:""}${report.mobile_factory_reset_returned?`<p class="emp-action-note">Mobile backup and factory reset completed; handset returned to the employee after HR/Admin confirmation email.</p>`:""}<h3>Facilities to Disable</h3>${report.facilities_to_disable?.length?`<ul class="emp-hold-list">${report.facilities_to_disable.map(value=>`<li>${escapeHtml(value)} — Revoked</li>`).join("")}</ul>`:"<p class="emp-action-note">No facilities were selected for revocation.</p>"}${report.facilities_not_applicable?.length?`<h4>Facilities marked N/A</h4><ul class="emp-hold-list">${report.facilities_not_applicable.map(value=>`<li>${escapeHtml(value)} — N/A</li>`).join("")}</ul>`:""}`:`<p class="emp-action-note">This employee is marked Exited, but no exit snapshot was captured. Use the Exit action before changing status to Exited to create a complete report.</p>`;$("#exit-report-dialog").showModal();}
+  */
+  //-------------- Start Code for AMS-Test style Asset Handover hardcopy -----------------
+  // Compose the handover sheet with AMS-Test sections while preserving this app's saved Exit snapshot.
+  function buildHandoverPrintDocument(report,employee){
+    const esc=escapeHtml, handedAt=new Date(report.handover_at), printedAt=new Date();
+    const pad=value=>String(value).padStart(2,"0");
+    const formNo=Number.isNaN(handedAt.getTime())?"AHF-NO-TIMESTAMP":`AHF-${pad(handedAt.getDate())}${pad(handedAt.getMonth()+1)}${handedAt.getFullYear()}${pad(handedAt.getHours())}${pad(handedAt.getMinutes())}${pad(handedAt.getSeconds())}`;
+    const formatTime=value=>Number.isNaN(value.getTime())?"Not Available":`${pad(value.getDate())}-${pad(value.getMonth()+1)}-${value.getFullYear()} ${pad(value.getHours())}:${pad(value.getMinutes())}:${pad(value.getSeconds())}`;
+    const direct=report.own_assets||report.assets||[], team=report.team_assets||[];
+    const returned=direct.filter(item=>item.exit_disposition!=="give"), given=direct.filter(item=>item.exit_disposition==="give");
+    const managerName=report.manager_name||employee.manager_name||"-", managerId=report.manager_id||employee.manager_id||"";
+    const manager=managerId?`${managerName} (${managerId})`:managerName;
+    const incharge=report.team_incharge?`${report.team_incharge.employee_name} (${report.team_incharge.employee_id})`:"N/A - No team transferred";
+    const cell=(label,value)=>`<td><small>${esc(label)}</small><b>${esc(value||"—")}</b></td>`;
+    const condition=()=>`<span class="condition"><label><input type="checkbox" disabled> Good</label><label><input type="checkbox" disabled> Needs Repair / Service</label><label><input type="checkbox" disabled> Damaged</label></span>`;
+    const returnedRows=returned.length?returned.map((item,index)=>`<tr><td>${index+1}</td><td class="mono">${esc(item.asset_id||"—")}</td><td>${esc(item.asset_name||"Asset")}${item.category?` (${esc(item.category)})`:""}</td><td>${esc(item.site||item.currentSite||report.site||"—")}</td><td>${condition()}</td></tr>`).join(""):`<tr><td colspan="5" class="empty">No assets, mobiles, or SIM cards are recorded directly for this employee.</td></tr>`;
+    const givenHtml=given.length?`<section><h2 class="accent">Assets Given to Other Employee</h2><table><thead><tr><th>#</th><th>Asset ID</th><th>Asset Name / Type</th><th>Site</th><th>Given To</th><th>Status</th></tr></thead><tbody>${given.map((item,index)=>`<tr><td>${index+1}</td><td class="mono">${esc(item.asset_id||"—")}</td><td>${esc(item.asset_name||"Asset")}${item.category?` (${esc(item.category)})`:""}</td><td>${esc(item.site||item.currentSite||report.site||"—")}</td><td>${esc(item.exit_recipient_name||"—")}${item.exit_recipient_id?` (${esc(item.exit_recipient_id)})`:""}</td><td>Transferred</td></tr>`).join("")}</tbody></table></section>`:"";
+    const teamRows=team.length?team.map((item,index)=>`<tr><td>${index+1}</td><td class="mono">${esc(item.asset_id||"—")}</td><td>${esc(item.asset_name||"Asset")}${item.category?` (${esc(item.category)})`:""}</td><td>${esc(item.employee_name||"Team member")}</td><td class="mono">${esc(item.employee_id||"—")}</td><td>${esc(item.site||item.currentSite||"—")}</td><td>Continues with holder</td></tr>`).join(""):`<tr><td colspan="7" class="empty">No subordinate or team assets are recorded for this employee.</td></tr>`;
+    const facilityItems=[...(report.facilities_returned||[]).map(item=>({name:item,status:"Return"})),...(report.facilities_to_disable||[]).map(item=>({name:item,status:"Revoke"})),...(report.facilities_not_applicable||[]).map(item=>({name:item,status:"N/A"})),...(report.assignment_categories_not_applicable||[]).map(item=>({name:item,status:"N/A"}))];
+    const checklist=[{label:"All listed assets physically returned"},{label:"Asset condition verified by IT/Admin"},...facilityItems.map(item=>({label:item.name,status:item.status}))];
+    if(report.mobile_factory_reset_returned)checklist.push({label:"Mobile backup and factory reset completed; handset returned after HR/Admin confirmation email",status:"Completed"});
+    if(team.length)checklist.push({label:"Subordinate assets flagged for reassignment (if applicable)"});
+    const statusStyles={Revoke:"color:#9d241b;background:#fde9e7;border:1px solid #d9958f",Return:"color:#815000;background:#fff1c9;border:1px solid #e4c86c","N/A":"color:#414750;background:#e9ebee;border:1px solid #b8bdc5",Completed:"color:#126b3c;background:#e2f5e9;border:1px solid #83c39a"};
+    const checklistHtml=checklist.map(item=>`<label><input type="checkbox" disabled> ${esc(item.label)}${item.status?` <strong style="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:10px;font-size:10.5px;font-weight:800;letter-spacing:.02em;${statusStyles[item.status]}">${esc(item.status)}</strong>`:""}</label>`).join("");
+    const noteRows=[];
+    direct.concat(team).forEach(item=>{const tag=item.asset_id||item.asset_name||"Asset";if(item.notes)noteRows.push(`<p><b>${esc(tag)} - Remarks (on record):</b> ${esc(item.notes)}</p>`);});
+    direct.forEach(item=>{const tag=item.asset_id||item.asset_name||"Asset",status=item.exit_disposition==="give"?`Transferred to ${item.exit_recipient_name||"another employee"}`:"Returned to store";noteRows.push(`<p><b>${esc(tag)} - Exit / Return / Give:</b> ${esc(status)}${item.issue_date?` · Issue date: ${esc(item.issue_date)}`:""}</p>`);});
+    if(report.remarks)noteRows.push(`<p><b>Exit / Handover Remarks:</b> ${esc(report.remarks)}</p>`);
+    if(!noteRows.length)noteRows.push(`<p class="muted">No remarks recorded against the asset(s) in the system.</p>`);
+    const details=`<table class="details"><tbody><tr>${cell("Employee ID",report.employee_id)}${cell("Full Name",report.employee_name)}</tr><tr>${cell("Department",report.department)}${cell("Designation",report.designation)}</tr><tr>${cell("Site / Location",report.site||employee.site)}${cell("Reporting Manager",manager)}</tr><tr>${cell("New Incharge / HOD",incharge)}<td></td></tr><tr><td colspan="2" class="reason"><small>Exit Reason</small><b>${esc(report.reason||"—")}</b><div class="write-line"></div></td></tr><tr>${cell("Date of Exit",formatReportDate(report.exit_date))}${cell("Form Generated",formatReportDate(localDateInputValue(printedAt)))}</tr><tr>${cell("Handover Date / Time",formatTime(handedAt))}${cell("Print Date / Time",formatTime(printedAt))}</tr><tr>${cell("Assets Returned",String(returned.length))}${cell("Assets Given to Other Employee",given.length?String(given.length):"N/A")}</tr></tbody></table>`;
+    const terms=["The exiting employee confirms that all company asset(s) listed above have been returned in the condition stated.","The IT/Admin representative confirms physical verification of all returned asset(s).","Any asset(s) lost or found damaged beyond normal wear may be subject to recovery as per company policy.","This form serves as the official record of asset handover and must be retained for audit purposes."];
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Asset Handover Form - ${esc(report.employee_id)}</title><style>*{box-sizing:border-box}body{margin:0;padding:18px;background:#e5e6e8;color:#202124;font:11px/1.4 Arial,sans-serif}.sheet{max-width:1000px;margin:auto;padding:24px 30px;background:#fff;box-shadow:0 3px 16px #0002}.actions{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;gap:8px;padding:9px;background:#252832}.actions button{padding:8px 13px;border:0;border-radius:5px;background:#8467d9;color:#fff;font-weight:700;cursor:pointer}.actions button:last-child{background:#555}.head{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:4px 0 13px;border-bottom:3px solid #202020}.brand b{display:block;font-size:20px}.brand em{font-size:10px;color:#555}.meta{text-align:right}.meta h1{margin:0 0 4px;color:#c0392b;font-size:16px}.meta p{margin:2px 0}.section{margin-top:13px}h2{margin:0;padding:6px 9px;background:#171717;color:#fff;font-size:10px;letter-spacing:.04em;text-transform:uppercase;print-color-adjust:exact;-webkit-print-color-adjust:exact}h2.accent{background:#c0392b}table{width:100%;border-collapse:collapse}th,td{border:1px solid #aeb0b3;padding:5px 7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eceef0;font-size:8px;text-transform:uppercase}.details td{width:50%;height:32px}.details small,.details b{display:block}.details small{margin-bottom:2px;color:#64666a;font-size:8px;text-transform:uppercase}.details b{font-size:10px}.details .reason{height:54px}.write-line{height:19px;border-bottom:1px solid #444}.returned-table td:first-child,.returned-table th:first-child{width:26px}.mono{font-family:Consolas,monospace}.condition{display:flex;gap:7px;align-items:center;white-space:nowrap}.condition label{font-size:8px}.checkgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;padding:8px 12px;border:1px solid #aaa}.checkgrid label{display:flex;align-items:flex-start;gap:5px;margin:2px 0;font-size:9px}.checkgrid input{margin:1px 0 0}.empty{text-align:center;color:#666}.remarks{padding:8px 10px;border:1px solid #aaa;font-size:9px}.remarks p{margin:3px 0}.muted{color:#777;font-style:italic}.additional{min-height:64px;padding:9px 10px;border:1px solid #c8b6aa;border-left:4px solid #c0392b;background:#fffaf4}.additional em{color:#777}.additional .line{margin-top:26px;border-bottom:1px dotted #777}.additional .sign{display:flex;justify-content:space-between;margin-top:6px;font-size:8px}.terms{margin-top:12px;padding:8px 10px;border:1px solid #ccc;background:#fafafa;font-size:8px}.terms ol{margin:0;padding-left:18px}.terms li{padding:2px 0}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px;text-align:center}.signatures div{padding-top:6px;border-top:1px solid #555;font-size:9px}.footer{display:flex;justify-content:space-between;margin-top:15px;padding-top:6px;border-top:1px solid #bbb;color:#777;font-size:8px}@page{margin:10mm 12mm}@media print{body{padding:0;background:#fff;font-size:9px}.sheet{max-width:none;padding:0;box-shadow:none}.actions{display:none}.section,table,.head,.terms,.signatures{break-inside:avoid}h2{break-after:avoid}}@media(max-width:700px){body{padding:6px}.sheet{padding:12px}.head{align-items:flex-start;flex-direction:column}.meta{text-align:left}.checkgrid{grid-template-columns:1fr}.signatures{gap:8px;font-size:8px}.condition{flex-wrap:wrap;white-space:normal}}</style></head><body><nav class="actions"><button onclick="window.print()">Print Report</button><button onclick="window.close()">Close Tab</button></nav><main class="sheet"><header class="head"><div class="brand"><b>OC Specialities Pvt. Ltd.</b><em>Chemistry can be redefined !</em></div><div class="meta"><h1>ASSET HANDOVER FORM</h1><p><b>Form No:</b> ${esc(formNo)}</p><p><b>Date Generated:</b> ${esc(formatReportDate(localDateInputValue(printedAt)))}</p></div></header><section class="section"><h2>Employee Details (Exiting)</h2>${details}</section><section class="section"><h2 class="accent">Assets Returned (Direct Assignment Only)</h2><table class="returned-table"><thead><tr><th>#</th><th>Asset ID</th><th>Asset Name / Type</th><th>Site</th><th>Condition at Return</th></tr></thead><tbody>${returnedRows}</tbody></table></section>${givenHtml}<section class="section"><h2 class="accent">Subordinate / Team Assets (For Reference)</h2><table><thead><tr><th>#</th><th>Asset ID</th><th>Asset Name / Type</th><th>Held By</th><th>Employee ID</th><th>Site</th><th>Status</th></tr></thead><tbody>${teamRows}</tbody></table></section><section class="section"><h2 class="accent">Clearance Checklist</h2><div class="checkgrid">${checklistHtml}</div></section><section class="section"><h2>Remarks / Notes</h2><div class="remarks">${noteRows.join("")}</div></section><section class="section"><h2 class="accent">Additional Remarks / Notes (IT/HR/Admin)</h2><div class="additional"><em>(Blank - to be filled in writing by IT / HR / Admin, if applicable)</em><div class="line"></div><div class="sign"><span>Name &amp; Signature (IT / HR / Admin): ____________________</span><span>Date: __________</span></div></div></section><section class="terms"><ol>${terms.map(term=>`<li>${esc(term)}</li>`).join("")}</ol></section><section class="signatures"><div>Employee<br>Signature &amp; Date</div><div>Received By (IT / Admin)<br>Signature &amp; Date</div><div>Authorised By<br>Signature &amp; Date</div></section><footer class="footer"><span>AMS v4 - Generated electronically</span><span>Internal Ref: ${esc(formNo)} · ${returned.length} asset(s) returned</span></footer></main></body></html>`;
+  }
+  //-------------- End Code for AMS-Test style Asset Handover hardcopy -------------------
+  //-------------- Start Code for opening the Exit Handover print page -----------------
+  // Open the printable handover page directly from the employee Actions menu.
+  function openExitReport(employee){
+    const report=exitReports[employee.id];
+    if(!report){alert("No saved Exit snapshot is available to print. Mark this employee as Exited using the Exit action first.");return;}
+    const printTab=window.open("about:blank","_blank");
+    if(!printTab){alert("The print tab was blocked. Allow pop-ups for this local portal and try again.");return;}
+    printTab.document.open();
+    printTab.document.write(buildHandoverPrintDocument(report,employee));
+    printTab.document.close();
+    // Match AMS-Test print behavior; margin-only @page CSS keeps browser Layout and Paper size options enabled.
+    window.setTimeout(()=>{try{printTab.focus();printTab.print();}catch(_){/* The Print Report button remains available in the opened page. */}},500);
+  }
+  //-------------- End Code for opening the Exit Handover print page -------------------
+  //-------------- End Code for Employee Exit Handover hardcopy print form -------------------
   // Close the lifecycle dialogs from their close and cancel controls.
   document.querySelectorAll("[data-close-action]").forEach(button=>button.addEventListener("click",()=>button.closest("dialog").close()));
   // Allow keyboard users to dismiss the floating employee row menu.
@@ -451,7 +773,6 @@
   render();
 })();
 /*============== End of the code ==============*/
-
 
 
 
