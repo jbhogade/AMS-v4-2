@@ -248,3 +248,72 @@
 - Saved the confirmation with the browser-local exit record and displayed it in the Exit Report; no reimbursement calculation was added.
 - Refreshed Employee static cache versions and updated project/setup notes.
 
+## 2026-12-14 14:44 Asia/Kolkata — Expand Employee Exit facility checklist
+- Renamed VPN Access to VPN/Mobile & Laptop Internet Access and ERP/Tally Access to ERP/Remote & Tally Access.
+- Expanded the Mobile follow-up checkbox to confirm mobile backup, factory reset, and return of the handset after HR/Admin confirmation email.
+- Updated the Exit Report wording, static cache versions, and project/setup notes.
+
+## 2026-12-14 14:57 Asia/Kolkata — Add visible Employee Exit save feedback
+- Added a confirmation message after an Exit report is saved and the employee is marked Exited; report failure due to a missing employee record is also called out.
+- Scroll required Exit fields into view when browser validation blocks submission.
+- Bumped Employee static cache versions and updated Employee setup and project notes.
+
+## 2026-12-14 15:58 Asia/Kolkata — Make Exit submission explicit
+- Changed Confirm Exit to run `reportValidity()` and `requestSubmit()` explicitly so required Exit Date and Reason validation precedes the save handler.
+- Bumped Employee static cache versions and documented the submission flow.
+
+## 2026-12-15 09:48 Asia/Kolkata — Diagnose silent Employee Exit submission failures
+- Added a submit-event fallback for browsers that do not expose `requestSubmit()` and visible errors for missing employees or runtime failures in the Exit save handler.
+- Consolidated success confirmation into the save handler, retained required-field scrolling, and bumped Employee static cache versions.
+- Updated project and setup notes; no employee Exit record was submitted during diagnosis.
+
+## 2026-12-15 09:53 Asia/Kolkata — Make Employee Exit saving report storage failures
+- Updated browser-local save to return a success result and added rollback of employee, asset, and Exit preview state if storage rejects the Exit update.
+- Added a clear local-storage error message, refreshed the Employee cache version, and updated setup/project notes.
+- No employee Exit record was submitted during this change.
+
+## 2026-12-15 09:56 Asia/Kolkata — Define the missing DOM list selector
+- Added the missing `$$` helper, which returns an array from `document.querySelectorAll`; the Exit save loop uses it to process direct holdings.
+- Bumped Employee static cache versions and documented the selector helpers.
+- JavaScript syntax check passed.
+
+## 2026-12-15 11:36 Asia/Kolkata — Add printable Employee Exit Handover Form
+- Reviewed AMS-Test `js/print-forms.js` and its saved-snapshot Exit Handover structure, including separate direct/team holdings, facility clearance, remarks, and signature blocks.
+- Added an Open print tab action to the Employee Exit Report. It opens an A4 landscape handover sheet with employee/exit details, direct item disposition, team items for reference, returned/revoked/N/A facilities, Mobile Backup & Reset status, remarks, form number, saved handover date/time, later print date/time, and signature lines.
+- The hardcopy uses the browser-local Exit snapshot, not current live assignment data; team holdings are labeled as continuing with their holder. No database connection or record submission was made.
+- Bumped Employee static cache versions and updated the setup/project guide. `node --check` passed.
+
+## 2026-12-15 10:51 Asia/Kolkata — Open Exit Handover print page directly
+- Changed the Exited employee Actions menu so Exit Report opens the printable handover page directly instead of showing the report inner dialog first.
+- Added a visible Page layout selector to the print page with A4 and Letter paper in landscape or portrait orientation; it updates the print page rule before the user chooses Print Report.
+- Kept the print page controls visible so the user can choose layout before opening the browser print dialog. Bumped Employee static cache versions and updated setup/project notes.
+
+## 2026-12-15 11:12 Asia/Kolkata — Match Asset Handover hardcopy sample
+- Compared the AMS-Test handover generator/shared print engine with the supplied PDF and print-dialog screenshot.
+- Rebuilt the handover sheet sections to include employee identity/manager/new incharge, exit reason/date, form and print timestamps, returned assets with return-condition checkboxes, transferred items, team holdings, clearance checklist, notes, blank IT/HR/Admin remarks, handover terms, signatures, and footer. Kept Accessories / Items Included omitted per the earlier project decision.
+- Changed Exit Report to open the print page and native browser print dialog directly. Removed fixed page size/orientation from its `@page` rule so Chrome's built-in Layout and Paper size options are available.
+- Snapshot now preserves the manager name and ID for the handover form. Bumped Employee static cache versions; JavaScript and Django checks passed.
+
+## 2026-12-15 11:43 Asia/Kolkata — Emphasize Exit checklist statuses
+- Styled the selected Return, Revoke, N/A, and Mobile Backup & Reset completion statuses as larger, bold, color-coded badges beside their checklist items.
+- Kept the checkbox items and status wording clear in print; bumped Employee static cache versions and updated setup/project notes.
+
+## 2026-12-15 17:47 Asia/Kolkata — Add Employee reactivation and assignment restoration
+- Added a confirmed Reactivate Employee action to Exited employee rows.
+- Reactivation restores direct asset assignment rows and facility assignments from the Exit snapshot, restores direct-report manager links captured before Exit, and returns the employee to Active.
+- Kept Exit snapshots and reactivation history in browser storage; subsequent Exit events archive the prior snapshot. Team asset rows remain with their holders and return to the employee's team when the reporting structure is restored.
+- Added rollback and user feedback for local-storage failures, updated setup/project notes, and bumped Employee static cache versions.
+
+## 2026-12-15 17:52 Asia/Kolkata — Show restored facilities in Employee View
+- Added active facility/access assignment details to Employee View and its downloadable report so Reactivated Mobile, SIM, and access items can be reviewed.
+- Preserved facility assignments through employee edits and bulk imports; bumped Employee static cache versions.
+
+## 2026-12-15 17:54 Asia/Kolkata — Restore identifiable teams from older Exit snapshots
+- Added a best-effort reactivation fallback for older Exit snapshots: team members found under the saved new incharge and present in the saved team assignment list are linked back to the reactivated manager.
+- Documented that older snapshots cannot identify prior reporting links for team members without saved assignment rows.
+
+## 2026-12-18 14:15 Asia/Kolkata — Review and complete Employee reactivation
+- Validate every Exit transfer before changing assignments. Reactivation checks current asset holders and reporting lines before restoring saved records.
+- Preserve reporting links when a team member becomes the new Incharge, including a nested team member. Block direct Edit/Import changes across the Exited status boundary and protect linked Employee IDs.
+- Verified in-memory Exit and Reactivate scenarios covering returns, transfers, team promotion, facilities, missing recipients, and subsequent assignment changes. Updated setup and project notes and refreshed Employee static cache versions.
+- Added a warning and status-only reactivation path for older Exited records without a snapshot, preserving their current assignments.

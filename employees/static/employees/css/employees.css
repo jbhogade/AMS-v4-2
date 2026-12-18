@@ -162,6 +162,7 @@ body>.emp-action-menu{min-width:min(210px,calc(100vw - 16px));max-width:calc(100
 .emp-action-menu button:disabled{opacity:.48;color:var(--muted);cursor:not-allowed}
 .emp-action-menu button:disabled:hover,.emp-action-menu button:disabled:focus-visible{background:transparent;color:var(--muted)}
 .emp-action-menu button.danger{color:var(--red)}
+.emp-action-menu button.success{color:var(--green,var(--accent));font-weight:700}
 .emp-action-dialog{width:min(720px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto}
 .emp-action-dialog>form>header,.emp-action-dialog>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
 .emp-action-dialog h2{margin:3px 0;font:650 20px Manrope,sans-serif}
@@ -280,4 +281,3 @@ body>.emp-action-menu{min-width:min(210px,calc(100vw - 16px));max-width:calc(100
 #asset-entry-history .emp-action-note{margin:0 0 12px}
 @media(max-width:520px){.emp-scope-preview-tools{align-items:stretch;flex-direction:column}.emp-scope-preview-tools .emp-btn{width:100%}}
 /*-------------- End of the code ------------------------------*/
-
