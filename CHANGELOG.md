@@ -317,3 +317,31 @@
 - Preserve reporting links when a team member becomes the new Incharge, including a nested team member. Block direct Edit/Import changes across the Exited status boundary and protect linked Employee IDs.
 - Verified in-memory Exit and Reactivate scenarios covering returns, transfers, team promotion, facilities, missing recipients, and subsequent assignment changes. Updated setup and project notes and refreshed Employee static cache versions.
 - Added a warning and status-only reactivation path for older Exited records without a snapshot, preserving their current assignments.
+
+## 2026-12-19 10:37 Asia/Kolkata - Print company placeholder
+- Replaced the company name in Asset Issue and Asset Handover print forms with YOUR COMPANY NAME HERE and removed the tagline.
+
+## 2026-12-19 10:54 Asia/Kolkata - Asset Master preview
+- Hid All Items in the sidebar and linked Assets to the new Django Asset Master.
+- Added asset identity, category/type/make, purchase and current sites, purchase details, condition, status, and remarks. Serial Number is optional.
+- Added browser-local lifecycle history, assignment and return integration with Employee records, transfer, replacement, maintenance, retirement, and scrap actions. Added spreadsheet template, import, and export.
+
+## 2026-12-19 11:00 Asia/Kolkata - Asset Master verification
+- Protected historical Asset IDs, improved compact sidebar navigation, and normalized spreadsheet dates.
+- Verified Django tests and JavaScript syntax. An isolated Edge browser test passed asset creation, quick-add, assignment, return, and CSV import.
+
+## 2026-12-19 12:00 Asia/Kolkata - Automatic Smart Asset IDs
+- Replaced the Generate ID button with automatic type-based IDs on save. Added a hidden AMS ID and optional legacy override.
+- Assigned non-legacy IDs include site and department shortforms in Asset Master and Employee reports. Existing IDs remain unchanged.
+- Verified automatic IDs, legacy overrides, assignment/return, and Employee display in an isolated browser.
+
+## 2026-12-19 12:50 Asia/Kolkata - Optional Model Number
+- Added Model Number to the Asset form, details, table and spreadsheet exchange. Existing records may leave it blank.
+
+## 2026-12-19 13:03 Asia/Kolkata - Spreadsheet dropdown menus
+- Aligned Asset Template, Import and Export with AMS-Test and Employee workflows. Added required/optional template headings, an Excel guide sheet, row-level import results, and safe ID-based updates.
+- Added direct format menus to Asset and Employee tools. Asset row Actions now opens a menu without an Actions option.
+- Verified XLS, XLSX and CSV round trips, updates, assignment import, and both pages' menus in an isolated browser.
+
+## 2026-12-19 16:00 Asia/Kolkata - Optional Product Number
+- Added Product Number to Asset Add/Edit, details, table, and spreadsheet import/export/template fields. Existing records may leave it blank.

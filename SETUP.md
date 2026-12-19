@@ -139,3 +139,22 @@ In the Exit facility checklist, Mobile and SIM Card use **Return** instead of Re
 After a successful Exit submission, the dialog closes and a confirmation message identifies the employee marked Exited. If a required value is missing, its field is scrolled into view so the browser validation message is easier to see.
 Confirm Exit runs explicit form validation before submitting the Exit snapshot. The preview reports missing employee records, runtime errors, and local-storage failures; it restores preview data if saving fails and confirms successful saves.
 The Employee JavaScript uses `$` and `$$` DOM selector helpers; the latter returns an array for loops over matching elements.
+
+### Print form branding
+Both Asset Issue and Asset Handover print forms currently display YOUR COMPANY NAME HERE. The heading is in employees/static/employees/js/employees.js.
+
+### Asset Master preview
+Open http://127.0.0.1:8000/assets/ or select Assets in the sidebar. Add an asset by selecting its type. The Asset ID is generated automatically on save; enter a Legacy Asset ID only to keep an existing identifier. Use the plus buttons to add missing lookups. Serial Number, model, invoice, cost, warranty, vendor and remarks are optional. Actions support assignment, return, transfer, replacement and lifecycle changes. Template, Import and Export work locally with spreadsheet files.
+
+Records and assignment history are stored in this browser's local storage. They are not shared across devices and can be lost if browser data is cleared. Refresh other open Employee or Asset tabs after changes. No SQL Server connection is configured.
+
+Asset imports add new records and reject duplicate IDs. Use YYYY-MM-DD or DD/MM/YYYY for text dates. Assigned status is managed through the assignment workflow.
+
+Smart IDs use a type shortform and five-digit sequence, for example LT00001. The hidden AMS ID uses AMS-<type>-<ddmmyy>-<hhmmss>-<six-digit sequence>. On assignment, site and department shortforms are appended to the displayed ID. Legacy IDs remain unchanged. Run node assets/test_asset_ids.cjs for the ID helper tests.
+
+Model Number is optional and can be entered in Add/Edit Asset or imported using the Model Number column.
+
+### Spreadsheet menus
+Select Template, Import or Export, then choose a format from the menu. Asset and Employee templates support .xlsx, .xls and .csv. Import and Export also support .xlsm and .xlsb. Asset Excel templates include a Read Me sheet; asterisks mark required columns and other template columns are labeled Optional. Existing Asset IDs update records during import. Leave IDs blank to generate new ones. Use Employee IDs for assignment columns. Existing holders must be changed through Return and Assign.
+
+Product Number is optional and supported in Asset forms and spreadsheet exchange.
