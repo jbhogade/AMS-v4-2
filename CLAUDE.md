@@ -117,3 +117,21 @@ For Mobile and SIM Card facility rows, the action is **Return** and the exit sna
 After a successful Exit submission, the dialog closes and a browser message confirms the employee was marked Exited. If a required field is missing, the browser scrolls it into view to make validation feedback easier to see.
 The Confirm Exit button explicitly validates the form, then calls `requestSubmit()` (with a submit-event fallback). The save handler reports a missing employee, catches runtime and storage errors, rolls back in-memory preview data on failure, and confirms successful saves.
 The Employee script defines `$` for a single DOM match and `$$` for an array of DOM matches; keep both helpers available to page handlers.
+
+### Print form branding
+Asset Issue and Asset Handover print forms use YOUR COMPANY NAME HERE as a temporary heading without a tagline. Final branding is deferred.
+
+### Asset Master preview
+The Assets sidebar opens the Django Asset Master. It supports browser-local records, category/type/make lookups, purchase details, lifecycle history and Employee assignment integration. Serial Number is optional. SQL Server remains a future phase. Review this page before building the next master.
+
+The initial Asset Master passed isolated browser tests for creation, lookup quick-add, assignment, return, and CSV import. Historical Asset IDs are protected from edits.
+
+### Smart Asset IDs
+New assets receive a permanent type/sequence base ID and a hidden AMS ID on save. An optional legacy ID replaces the display ID. Assigned non-legacy IDs display the site and department shortforms. Existing IDs are preserved. The shared helper is assets/static/assets/js/asset-ids.js.
+
+Asset Model Number is an optional field separate from Model. It is included in the Asset form, details and spreadsheet exchange.
+
+### Shared file menus
+Use the shared portal dropdown menu for Template, Import and Export on future pages. Users select the file format directly from the button menu. The shared implementation is in dashboard/static/dashboard/js/portal-menus.js and dashboard/static/dashboard/css/portal-menus.css. Asset spreadsheet imports add or update by Asset ID and preserve assignment history.
+
+Product Number is optional in Asset Master and is stored separately from Model Number and Serial Number.

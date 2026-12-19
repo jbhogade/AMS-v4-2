@@ -58,3 +58,8 @@ header .header-tools{display:flex;align-items:center;justify-content:flex-end;ga
 .header-theme select{font-size:12px;padding:7px 9px}
 @media(max-width:560px){header .header-tools{gap:6px}.header-theme{font-size:11px;gap:4px}.header-theme select{max-width:100px;padding:6px}.badge{font-size:10px;padding:6px 7px}}
 /*-------------- End of the code -----------------*/
+
+/*-------------- Start Code for compact sidebar links -----------------*/
+.nav-link .nav-icon{float:none;margin-right:6px;color:inherit}.nav-link .nav-label{float:none;color:inherit}
+@media(max-width:700px){.sidebar .nav-link,.sidebar .nav-link:not(.active){display:block;text-align:center;font-size:13px}.sidebar .nav-link .nav-label{display:none}.sidebar .nav-link .nav-icon{font-size:17px;margin:0}}
+/*-------------- End of the code -------------------*/

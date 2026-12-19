@@ -1,0 +1,12 @@
+/*============== Start Code for shared portal menus ==============*/
+.portal-menu{display:inline-flex;position:relative}
+.portal-menu-trigger{border:1px solid var(--line);border-radius:8px;background:var(--side);color:var(--text);padding:9px 12px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.portal-menu-trigger:hover,.portal-menu-trigger[aria-expanded=true]{background:var(--soft);color:var(--accent)}
+.portal-menu-panel{position:fixed;z-index:2000;display:grid;gap:2px;max-height:calc(100vh - 16px);overflow:auto;padding:5px;border:1px solid var(--line);border-radius:9px;background:var(--side);box-shadow:0 12px 28px #0009}
+.portal-menu-panel[hidden]{display:none!important}
+.portal-menu-panel button{border:0;border-radius:6px;background:transparent;color:var(--text);padding:8px 10px;font:500 13px/1.35 'DM Sans',sans-serif;text-align:left;cursor:pointer}
+.portal-menu-panel button:hover,.portal-menu-panel button:focus-visible{outline:0;background:var(--soft);color:var(--accent)}
+.portal-menu-panel button:disabled{opacity:.45;cursor:not-allowed}
+.portal-menu-panel button.danger{color:#ed7777}
+.portal-menu-panel button.success{color:var(--cyan)}
+/*============== End of the code ==============*/
