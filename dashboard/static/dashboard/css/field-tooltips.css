@@ -1,0 +1,5 @@
+/*============== Start Code for shared field tooltips ==============*/
+.portal-field-tooltip{position:fixed;z-index:10001;max-width:min(310px,calc(100vw - 16px));padding:9px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--side);color:var(--text);box-shadow:0 6px 24px #0006;font:500 13px/1.45 'DM Sans',sans-serif;pointer-events:none;overflow-wrap:anywhere}
+.portal-field-tooltip[hidden]{display:none!important}
+@media print{.portal-field-tooltip{display:none!important}}
+/*============== End of the code ==============*/
