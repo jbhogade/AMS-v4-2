@@ -135,3 +135,6 @@ Asset Model Number is an optional field separate from Model. It is included in t
 Use the shared portal dropdown menu for Template, Import and Export on future pages. Users select the file format directly from the button menu. The shared implementation is in dashboard/static/dashboard/js/portal-menus.js and dashboard/static/dashboard/css/portal-menus.css. Asset spreadsheet imports add or update by Asset ID and preserve assignment history.
 
 Product Number is optional in Asset Master and is stored separately from Model Number and Serial Number.
+
+### Field tooltips
+Use the shared field tooltip system in dashboard/static/dashboard/js/field-tooltips.js and its CSS for new forms and selections. Add field-specific explanations to the shared maps or use data-tooltip for custom controls.
