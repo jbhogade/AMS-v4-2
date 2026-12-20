@@ -345,3 +345,7 @@
 
 ## 2026-12-19 16:00 Asia/Kolkata - Optional Product Number
 - Added Product Number to Asset Add/Edit, details, table, and spreadsheet import/export/template fields. Existing records may leave it blank.
+
+## 2026-12-20 14:25 Asia/Kolkata - Shared field tooltips
+- Added contextual tooltips for form fields, selections, menu choices and actions across the portal, including Asset and Employee Master.
+- Tooltips support hover, keyboard focus and touch. Shared styles follow the selected theme.
