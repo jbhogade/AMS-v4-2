@@ -12,7 +12,7 @@
   function open(host) {
     const trigger=host.querySelector("[data-menu-trigger]"),menu=host.querySelector("[data-menu-panel]");
     if(active?.trigger===trigger){close(true);return;}
-    close();active={host,trigger,menu};document.body.append(menu);menu.hidden=false;
+    close();active={host,trigger,menu};menu.dataset.tooltipMenu=host.dataset.menuAction||"";document.body.append(menu);menu.hidden=false;
     trigger.setAttribute("aria-expanded","true");
     const box=trigger.getBoundingClientRect(),width=Math.min(210,window.innerWidth-16);
     menu.style.width=width+"px";menu.style.left=Math.max(8,Math.min(box.right-width,window.innerWidth-width-8))+"px";
