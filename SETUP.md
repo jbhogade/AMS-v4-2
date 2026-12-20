@@ -158,3 +158,6 @@ Model Number is optional and can be entered in Add/Edit Asset or imported using 
 Select Template, Import or Export, then choose a format from the menu. Asset and Employee templates support .xlsx, .xls and .csv. Import and Export also support .xlsm and .xlsb. Asset Excel templates include a Read Me sheet; asterisks mark required columns and other template columns are labeled Optional. Existing Asset IDs update records during import. Leave IDs blank to generate new ones. Use Employee IDs for assignment columns. Existing holders must be changed through Return and Assign.
 
 Product Number is optional and supported in Asset forms and spreadsheet exchange.
+
+### Field tooltips
+Hover over a field or menu choice, or move to it with the keyboard, to see guidance. Touching a field also shows its hint. Custom controls can provide a data-tooltip attribute.
