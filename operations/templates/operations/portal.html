@@ -1,0 +1,22 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+<!--============== Start Code for inventory operations portal ==============-->
+{% block title %}{{ page_title }} · AMS{% endblock %}
+{% block breadcrumb %}{{ page_title }}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'operations/portal.css' %}?v=20261222-4">{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'employees/vendor/xlsx.full.min.js' %}" defer></script>
+<script src="{% static 'operations/store.js' %}?v=20261222-4" defer></script>
+<script src="{% static 'operations/portal.js' %}?v=20261222-4" defer></script>
+{% endblock %}
+{% block page_content %}
+{{ seed|json_script:"operations-seed" }}
+<div id="operations-page" data-page="{{ current_page }}">
+  <div class="ops-heading"><div><small class="eyebrow">INVENTORY PORTAL</small><h1>{{ page_title }}</h1><p>{{ description }}</p></div><div id="ops-tools"></div></div>
+  <div class="notice"><b>Browser preview</b> · Records are stored in this browser. No SQL Server connection is active.</div>
+  <div id="ops-content"></div>
+  <p id="ops-message" role="status" aria-live="polite"></p>
+  <dialog id="ops-dialog" class="ops-dialog"><form id="ops-form"><header><h2 id="ops-dialog-title"></h2><button type="button" data-ops-close aria-label="Close">×</button></header><div id="ops-fields"></div><p id="ops-error" role="alert"></p><footer><button type="button" data-ops-close>Cancel</button><button class="ops-primary" type="submit">Save</button></footer></form></dialog>
+</div>
+{% endblock %}
+<!--============== End of the code ==============-->
