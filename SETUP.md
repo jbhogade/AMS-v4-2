@@ -161,3 +161,23 @@ Product Number is optional and supported in Asset forms and spreadsheet exchange
 
 ### Field tooltips
 Hover over a field or menu choice, or move to it with the keyboard, to see guidance. Touching a field also shows its hint. Custom controls can provide a data-tooltip attribute.
+
+
+### Legacy IDs and replacement without an old record
+Enter the complete company ID in Legacy Asset ID, for example LT25HOHR or PC101SLPD. It remains unchanged when assigned or transferred. New IDs continue to be generated automatically. Recognized legacy codes reserve their type sequence. In Asset Assign or Replace, choose No Old Record and select a reason; a note is optional. The event appears in the asset's lifecycle history. Changes remain in the current browser.
+
+
+### Asset assignment details
+In Asset Master, choose Actions → Assign or Edit assignment. Open a person dropdown to search by name or ID. The plus button adds an Active employee inline. Select Other to enter an unlisted actual user. Direct Employee and assignment date are required. An actual user must differ from the responsible employee. Spreadsheet exports include Direct Employee ID, Actual User ID, Unlisted Actual User Name and Assignment Date. Data remains in this browser.
+
+
+### Inventory roadmap preview
+Use the sidebar to open the new inventory and report pages. Stock masters support restock and usage; spare usage can reference an asset. Assign mobiles and SIM cards from their Actions controls and select linked devices where applicable. System Administrator maintains lookup values. The top-right Preview role selector demonstrates permissions and the User Access & Roles page shows the audit log. This is browser-local and does not provide secure authentication. Export records before clearing browser storage. SQL Server remains disconnected; see docs/SQL_SERVER_PLAN.md. Dialogs now use up to 96% of the viewport width on smaller screens and wider layouts on desktop.
+
+### Device and accessory notes
+
+Use device Actions to assign, return, replace or change storage status. Exported device assignment columns are informational and must be changed using the assignment form. Asset spreadsheet Accessory IDs are separated by a vertical bar, for example ACC-00001|ACC-00003, and must match the asset category and type.
+
+### Dashboard report
+
+The Dashboard displays the original illustrative sample report. Its figures do not update from browser-local records. Other masters retain their own preview data.

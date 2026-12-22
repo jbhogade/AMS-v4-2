@@ -100,9 +100,17 @@
     const person=employees.find(p=>String(p.id).toLowerCase()===String(record.employee_id||"").toLowerCase());
     return AmsAssetIds.recordDisplayId(record,person,lookupShortNames);
   }
-  function getAssignmentCounts(employee) {
+  function categoryCounts(records){
+    const counts={Assets:0,Mobile:0,"SIM Card":0,Other:0};
+    records.forEach(r=>{const kind=String(r.kind||"Asset").toLowerCase();counts[kind==="mobile"?"Mobile":kind==="sim card"?"SIM Card":kind==="asset"?"Assets":"Other"]++;});
+    return counts;
+  }
+  function getAssignmentCounts(employee, responsibility=false) {
     const ownId = employee.id.toLowerCase();
-    const ownAssets = assetRecords.filter(record => String(record.assignment_status || "Assigned").toLowerCase() !== "returned" && String(record.employee_id || "").toLowerCase() === ownId);
+    const active=record=>String(record.assignment_status||"Assigned").toLowerCase()!=="returned";
+    const hasActualUser=record=>Boolean(record.actual_user_id||record.actual_user_text);
+    // Exit decisions follow the responsible employee even when a team member uses the item.
+    const ownAssets=assetRecords.filter(record=>active(record)&&String(record.employee_id||"").toLowerCase()===ownId&&(responsibility||!hasActualUser(record)));
     const teamIds = new Set();
     const managerIdFor = report => {
       const byId = employees.find(candidate => candidate.id.toLowerCase() === String(report.manager_id || "").toLowerCase());
@@ -118,14 +126,17 @@
       }
     });
     visitReports(ownId);
-    const teamAssets = assetRecords.filter(record => String(record.assignment_status || "Assigned").toLowerCase() !== "returned" && teamIds.has(String(record.employee_id || "").toLowerCase()));
+    const teamAssets=assetRecords.filter(record=>{
+      const responsible=String(record.employee_id||"").toLowerCase();
+      return active(record)&&(teamIds.has(responsible)||(!responsibility&&responsible===ownId&&hasActualUser(record)));
+    });
     return {
       owns:ownAssets.length,
       team:teamAssets.length,
       ownAssets,
       teamAssets,
-      ownCategories:{Assets:ownAssets.length, Mobile:0, "SIM Card":0, Other:0},
-      teamCategories:{Assets:teamAssets.length, Mobile:0, "SIM Card":0, Other:0}
+      ownCategories:categoryCounts(ownAssets),
+      teamCategories:categoryCounts(teamAssets)
     };
   }
   // Treat any populated Own or Team category as an assignment for report availability.
@@ -159,7 +170,8 @@
     const renderAssetList = (title, records, showOwner) => `<section class="emp-profile-asset-group"><h4>${escapeHtml(title)} <span>${records.length}</span></h4>${records.length ? `<ul>${records.map(record => {
       const owner = employees.find(person => person.id.toLowerCase() === String(record.employee_id || "").toLowerCase());
       const title = [formatAssetRecordId(record), record.asset_name].filter(Boolean).join(" · ") || "Asset details not provided";
-      const details = [record.category, record.issue_date ? `Issued ${record.issue_date}` : "", record.notes].filter(Boolean).join(" · ");
+      const actual=employees.find(person=>person.id.toLowerCase()===String(record.actual_user_id||"").toLowerCase());
+      const details = [record.category, record.issue_date ? `Issued ${record.issue_date}` : "", record.actual_user_id||record.actual_user_text ? `Actual user: ${actual?.name||record.actual_user_text||record.actual_user_id}` : "", record.notes].filter(Boolean).join(" · ");
       return `<li><div><b>${escapeHtml(title)}</b>${showOwner ? `<small>Assigned to ${escapeHtml(owner?.name || record.employee_name || "Team member")}</small>` : ""}${details ? `<small>${escapeHtml(details)}</small>` : ""}</div><span class="emp-profile-assigned">Assigned</span></li>`;
     }).join("")}</ul>` : `<p class="emp-profile-empty">No asset entries are available in this browser preview.</p>`}</section>`;
     const ownDetails = counts.ownAssets.length ? renderAssetList("Assets Owned", counts.ownAssets, false) : "";
@@ -558,7 +570,7 @@
   // Render assignment records separately for the employee and their reporting team in the exit form.
   function exitAssignmentGroup(title,records,team=false){const body=records.length?`<ul class="emp-hold-list">${records.map(item=>{const owner=team?employees.find(person=>person.id.toLowerCase()===String(item.employee_id||"").toLowerCase()):null,disposition=item.exit_disposition==="give"?` · Transferred to ${escapeHtml(item.exit_recipient_name||item.employee_name||"another employee")}`:item.exit_disposition==="return"?" · Return (In Store)":"";return `<li><b>${escapeHtml(item.asset_name||"Asset")}</b>${item.asset_id?` · ${escapeHtml(formatAssetRecordId(item))}`:""}<small>${escapeHtml(item.category||"Asset")}${team?` · Held by ${escapeHtml(owner?.name||item.employee_name||"Team member")} (${escapeHtml(item.employee_id||"—")})`:""} · issued ${escapeHtml(item.issue_date||"—")}${disposition}</small>${item.notes?`<small>${escapeHtml(item.notes)}</small>`:""}</li>`;}).join("")}</ul>`:`<p class="emp-action-note">Nothing is assigned ${team?"to this employee’s team":"directly to this employee"}.</p>`;return `<section class="emp-exit-assignment-group"><h4>${escapeHtml(title)}</h4>${body}</section>`;}
   // Open exit review and show the employee identity and current assignment snapshot before confirmation.
-  function openExitForm(row){if(row.status==="Exited"){openExitReport(row);return;}const exitForm=$("#exit-form"),counts=getAssignmentCounts(row);exitForm.reset();exitForm.dataset.employeeId=row.id;exitForm.elements.exit_date.value=localDateInputValue();$("#exit-employee").textContent=`${row.name} · ${row.id}`;$("#exit-employee-details").innerHTML=`<div><dt>Employee Name</dt><dd>${escapeHtml(row.name)}</dd></div><div><dt>Employee ID</dt><dd>${escapeHtml(row.id)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(row.designation)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(row.department)}</dd></div>`;const activeChoices=employees.filter(item=>item.status==="Active"&&item.id!==row.id).slice().sort((a,b)=>a.name.localeCompare(b.name)).map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} (${escapeHtml(item.department)})</option>`).join("");$("#exit-own-holdings").innerHTML=counts.ownAssets.length?counts.ownAssets.map((item,index)=>`<li class="emp-exit-holding-row" data-asset-record-id="${escapeHtml(item.record_id||String(index))}"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(formatAssetRecordId(item)||item.category||"Asset")}${item.issue_date?` · issued ${escapeHtml(item.issue_date)}`:""}</small></div><div class="emp-exit-holding-action"><label><input type="radio" name="exit_disposition_${index}" value="return" data-exit-disposition checked> Return (In Store)</label><label><input type="radio" name="exit_disposition_${index}" value="give" data-exit-disposition> Transfer to another employee</label><select data-exit-recipient aria-label="Select receiving employee" disabled><option value="">Select employee...</option>${activeChoices}</select></div></li>`).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded directly for this employee. Mark Mobile or SIM as N/A below if shared or held under another employee.</li>`;$("#exit-team-holdings").innerHTML=counts.teamAssets.length?counts.teamAssets.map(item=>{const owner=employees.find(person=>person.id.toLowerCase()===String(item.employee_id||"").toLowerCase());return `<li class="emp-exit-holding-row"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(formatAssetRecordId(item)||item.category||"Asset")} · Held by ${escapeHtml(owner?.name||item.employee_name||"Team member")} (${escapeHtml(item.employee_id||"—")})</small></div><span class="emp-exit-team-state">Continues with holder</span></li>`;}).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded for this employee’s team. Shared or manager-held Mobile/SIM can be marked N/A below.</li>`;$("#exit-incharge").innerHTML=`<option value="">(Optional) Keep current reporting lines</option>${activeChoices}`;const facilities=["Email Login","ERP/Remote & Tally Access","VPN/Mobile & Laptop Internet Access","Building Access Card","Phone / Extension","Mobile","SIM Card","Shared Drive / Mail Group"];$("#exit-facility-list").innerHTML=`<legend>Facilities to Disable <span>(revoke access or return company items)</span></legend>${facilities.map((name,index)=>{const returned=name==="Mobile"||name==="SIM Card",action=returned?"return":"revoke",label=returned?"Return":"Revoke",inputName=returned?"facilities_returned":"facilities_disabled";return `<div class="emp-facility-row"><b>${escapeHtml(name)}</b><label><input type="checkbox" name="${inputName}" value="${escapeHtml(name)}" data-facility-action="${action}"> ${label}</label><label><input type="checkbox" name="facilities_na" value="${escapeHtml(name)}" data-facility-action="na"> N/A</label><span class="emp-facility-state" data-facility-state="${index}">Active</span></div>`;}).join("")}`;$("#exit-dialog").showModal();}
+  function openExitForm(row){if(row.status==="Exited"){openExitReport(row);return;}const exitForm=$("#exit-form"),counts=getAssignmentCounts(row,true);exitForm.reset();exitForm.dataset.employeeId=row.id;exitForm.elements.exit_date.value=localDateInputValue();$("#exit-employee").textContent=`${row.name} · ${row.id}`;$("#exit-employee-details").innerHTML=`<div><dt>Employee Name</dt><dd>${escapeHtml(row.name)}</dd></div><div><dt>Employee ID</dt><dd>${escapeHtml(row.id)}</dd></div><div><dt>Designation</dt><dd>${escapeHtml(row.designation)}</dd></div><div><dt>Department</dt><dd>${escapeHtml(row.department)}</dd></div>`;const activeChoices=employees.filter(item=>item.status==="Active"&&item.id!==row.id).slice().sort((a,b)=>a.name.localeCompare(b.name)).map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)} (${escapeHtml(item.department)})</option>`).join("");$("#exit-own-holdings").innerHTML=counts.ownAssets.length?counts.ownAssets.map((item,index)=>`<li class="emp-exit-holding-row" data-asset-record-id="${escapeHtml(item.record_id||String(index))}"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(formatAssetRecordId(item)||item.category||"Asset")}${item.issue_date?` · issued ${escapeHtml(item.issue_date)}`:""}</small></div><div class="emp-exit-holding-action"><label><input type="radio" name="exit_disposition_${index}" value="return" data-exit-disposition checked> Return (In Store)</label><label><input type="radio" name="exit_disposition_${index}" value="give" data-exit-disposition> Transfer to another employee</label><select data-exit-recipient aria-label="Select receiving employee" disabled><option value="">Select employee...</option>${activeChoices}</select></div></li>`).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded directly for this employee. Mark Mobile or SIM as N/A below if shared or held under another employee.</li>`;$("#exit-team-holdings").innerHTML=counts.teamAssets.length?counts.teamAssets.map(item=>{const owner=employees.find(person=>person.id.toLowerCase()===String(item.employee_id||"").toLowerCase());return `<li class="emp-exit-holding-row"><div class="emp-exit-holding-name"><b>${escapeHtml(item.asset_name||"Asset")}</b><small>${escapeHtml(formatAssetRecordId(item)||item.category||"Asset")} · Held by ${escapeHtml(owner?.name||item.employee_name||"Team member")} (${escapeHtml(item.employee_id||"—")})</small></div><span class="emp-exit-team-state">Continues with holder</span></li>`;}).join(""):`<li class="emp-exit-empty">No assets, mobiles, or SIM cards are recorded for this employee’s team. Shared or manager-held Mobile/SIM can be marked N/A below.</li>`;$("#exit-incharge").innerHTML=`<option value="">(Optional) Keep current reporting lines</option>${activeChoices}`;const facilities=["Email Login","ERP/Remote & Tally Access","VPN/Mobile & Laptop Internet Access","Building Access Card","Phone / Extension","Mobile","SIM Card","Shared Drive / Mail Group"];$("#exit-facility-list").innerHTML=`<legend>Facilities to Disable <span>(revoke access or return company items)</span></legend>${facilities.map((name,index)=>{const returned=name==="Mobile"||name==="SIM Card",action=returned?"return":"revoke",label=returned?"Return":"Revoke",inputName=returned?"facilities_returned":"facilities_disabled";return `<div class="emp-facility-row"><b>${escapeHtml(name)}</b><label><input type="checkbox" name="${inputName}" value="${escapeHtml(name)}" data-facility-action="${action}"> ${label}</label><label><input type="checkbox" name="facilities_na" value="${escapeHtml(name)}" data-facility-action="na"> N/A</label><span class="emp-facility-state" data-facility-state="${index}">Active</span></div>`;}).join("")}`;$("#exit-dialog").showModal();}
   //-------------- Start Code for Mobile policy follow-up and facility status controls -----------------
   // Add the reusable factory-reset checklist to the exit form without duplicating it in the template.
   $("#exit-facility-list").after($("#mobile-reset-followup-template").content.cloneNode(true));
@@ -601,7 +613,7 @@
       }
       const formData = new FormData(exitForm);
       const data = Object.fromEntries(formData);
-      const counts = getAssignmentCounts(employee);
+      const counts = getAssignmentCounts(employee,true);
       const handoverAt = new Date().toISOString();
       const dispositions = [];
       // Validate every choice before changing any assignment.

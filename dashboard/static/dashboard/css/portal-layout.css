@@ -1,0 +1,29 @@
+/*============== Start Code for wider portal forms ==============*/
+html body .content{max-width:1800px;padding-inline:clamp(14px,2.2vw,38px)}
+html body .sidebar{overflow-y:auto;overscroll-behavior:contain}
+html body .sidebar .nav-link{flex:none}
+html body .sidebar .nav-link[hidden]{display:none}
+html body dialog.asset-dialog:not(.asset-small),
+html body dialog.emp-dialog,
+html body dialog.ops-dialog{width:min(1320px,96vw);max-width:96vw;max-height:94dvh}
+html body dialog.asset-small,html body dialog.emp-action-dialog{width:min(1080px,96vw)}
+html body dialog#lookup-dialog{width:min(650px,96vw)}
+html body dialog.emp-profile-dialog{width:min(1100px,96vw)}
+html body dialog.emp-exit-dialog{width:min(1320px,96vw)}
+.header-role{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}
+.header-role select{font-size:12px;padding:7px}
+html[data-preview-readonly=true] [data-mutates],
+html[data-preview-readonly=true] #asset-add,html[data-preview-readonly=true] #add-employee,
+html[data-preview-readonly=true] [data-portal-menu][data-menu-action$="import"],
+html[data-preview-readonly=true] [data-menu-value]:not([data-menu-value="View"]),
+html[data-preview-readonly=true] [data-row-action]:not([data-row-action="view"]):not([data-row-action="asset-report"]):not([data-row-action="exit-report"]){display:none!important}
+@media(max-width:850px){.header-role{font-size:0;gap:0}.header-role select{max-width:85px}.header-tools{gap:5px!important}}
+@media(max-width:560px){html body dialog.asset-dialog,html body dialog.emp-dialog,html body dialog.ops-dialog{width:96vw;max-width:96vw}.header-role select{max-width:70px}html body .content{padding-inline:10px}}
+/*============== End of the code ==============*/
+
+/*-------------- Start Code for explicit dialog widths -----------------*/
+html body dialog.emp-dialog#employee-dialog,
+html body dialog.emp-dialog#exit-dialog{width:min(1320px,96vw);max-width:96vw}
+html body dialog.emp-dialog#asset-report-scope-dialog,
+html body dialog.emp-dialog#asset-entry-dialog{width:min(1080px,96vw);max-width:96vw}
+/*-------------- End of the code -------------------*/

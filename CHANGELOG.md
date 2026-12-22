@@ -349,3 +349,39 @@
 ## 2026-12-20 14:25 Asia/Kolkata - Shared field tooltips
 - Added contextual tooltips for form fields, selections, menu choices and actions across the portal, including Asset and Employee Master.
 - Tooltips support hover, keyboard focus and touch. Shared styles follow the selected theme.
+
+
+## 2026-12-22 12:33:24 Asia/Kolkata — Replacement without an old record and legacy IDs
+- Added No Old Record to Asset Assign and Replace, with required reason and optional note. Records the event without creating an old asset.
+- Preserved legacy IDs and reserved recognized type/number/site/department sequences when generating new IDs. Added PC, HO, SL, QC, PD and HR reference codes.
+
+
+## 2026-12-22 13:07:17 Asia/Kolkata — Asset assignment details
+- Added searchable Direct Employee and Subordinate / Actual User selection, unlisted actual-user names and inline employee creation.
+- Added Edit assignment, assignment history snapshots, and preservation of actual holders on replacement. Updated Asset spreadsheet exchange and Employee profile details.
+
+
+## 2026-12-22 13:31:38 Asia/Kolkata — Inventory roadmap and wider forms
+- Added Asset Distribution and Lifecycle reports, Consumable and Spare Parts stock movements, Accessories, Mobile and SIM masters, System Administrator and preview roles/audit.
+- Connected dashboard summaries and Employee Own/Team counts to browser preview records. Added catalog-based accessories to Asset assignment and widened portal dialogs and content.
+- Added a SQL Server integration plan. Database connectivity and server-enforced authentication remain pending workflow review.
+
+## 2026-12-22 13:43:56 Asia/Kolkata — Final workflow verification
+- Added Mobile replacement with and without an old record, storage status actions and site transfer. Linked Mobile/SIM holders stay aligned.
+- Included Asset accessory IDs in spreadsheet exchange and device assignment details in exports. Device assignment changes use the assignment forms.
+- Verified Django checks, five Django tests, Smart Asset ID tests, and isolated browser workflows including stock, linked assignments, replacements, returns, roles and wide forms.
+
+## 2026-12-22 14:46:12 Asia/Kolkata — Inventory Actions menus
+- Replaced individual row action buttons in inventory masters and System Administrator with the shared Asset/Employee Actions dropdown.
+- Verified menu selection, linked assignments and role checks in an isolated browser.
+
+## 2026-12-22 15:51:33 Asia/Kolkata — System Administrator tabs
+- Replaced the master selector with an Office-style tab bar for Departments, Designations, Sites, Asset Categories, Asset Types, Makes and Vendors.
+- Added responsive horizontal scrolling, selected-tab styling and keyboard navigation. Verified tab switching and existing workflows in an isolated browser.
+
+## 2026-12-22 17:42:00 Asia/Kolkata — Original Dashboard restored
+- Restored the Dashboard report layout and illustrative data from the initial AMS-v4-2 GitHub revision.
+- Kept the shared top-right theme selector and readable typography. Removed the browser-live Dashboard renderer.
+
+## 2026-12-22 17:44:51 Asia/Kolkata — AMS-Test reference boundary
+- Recorded the instruction in CLAUDE.md to exclude AMS-Test Dashboard design from future reference work.

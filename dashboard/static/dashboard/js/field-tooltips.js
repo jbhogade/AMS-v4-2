@@ -51,11 +51,15 @@
       mobile_factory_reset_returned:"Confirm that backup and factory reset are complete and the handset was returned after HR/Admin confirmation."
     },
     action:{
-      employee:"Choose the active employee who will be responsible for the asset.",
+      employee:"Choose the active employee officially responsible for the asset.",
+      actual_user_text:"Enter the name of the actual user when they are not in Employee Master.",
       actual_user:"Optionally select the person actually using the asset.",
       date:"Choose the assignment date.",
       site:"Choose the destination site for this asset.",
-      replacement:"Choose an in-store replacement for the current holder."
+      replacement:"Choose an in-store replacement or select No Old Record when the previous asset was never recorded.",
+      no_old_record:"Select when this asset replaces an older asset that was never recorded.",
+      replacement_reason:"Choose why the old asset was replaced. Required when No Old Record is selected.",
+      replacement_note:"Add optional details about the previous asset."
     },
     lookup:{
       lookup_name:"Enter the name of the new lookup value.",
@@ -103,7 +107,7 @@
     "asset-form":"asset","employee-form":"employee","asset-entry-form":"entry",
     "exit-form":"exit","asset-action-form":"action","lookup-form":"lookup"
   };
-  const selector="input:not([type=hidden]):not([type=file]),select,textarea,button[data-menu-trigger],button[data-menu-value],button[role=option],button[data-row-action],button[data-add-lookup],button[data-lookup],#manager-picker-toggle,#asset-add,#add-employee";
+  const selector="input:not([type=hidden]):not([type=file]),select,textarea,summary[data-tooltip],button[data-menu-trigger],button[data-menu-value],button[role=option],button[data-row-action],button[data-add-lookup],button[data-lookup],#manager-picker-toggle,#asset-add,#add-employee";
   function clean(text){return String(text||"").replace(/\s+/g," ").replace(/[*]/g,"").trim();}
   function label(el) {
     const explicit=el.getAttribute("aria-label");if(explicit)return clean(explicit);

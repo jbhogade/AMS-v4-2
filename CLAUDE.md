@@ -138,3 +138,33 @@ Product Number is optional in Asset Master and is stored separately from Model N
 
 ### Field tooltips
 Use the shared field tooltip system in dashboard/static/dashboard/js/field-tooltips.js and its CSS for new forms and selections. Add field-specific explanations to the shared maps or use data-tooltip for custom controls.
+
+
+### Asset replacement and legacy IDs
+Asset Assign and Replace support recording a replacement when the old asset was never recorded. A reason is required and a note is optional. Legacy company IDs stay unchanged; recognized site and department suffixes reserve the corresponding type sequence. The portal remains browser-local and database-free. Continue with Asset Distribution after user testing.
+
+
+### Asset assignment details
+Asset Assign and Edit assignment use a responsible Direct Employee, an optional actual user from Employee Master or an unlisted name, and an assignment date. Inline employee creation saves an Active preview record. Replacement preserves the actual holder. Employee profiles show actual-user details. Accessories remain planned for the separate Accessories Master. Continue with Asset Distribution after testing.
+
+
+### Inventory roadmap preview
+The portal now includes Asset Distribution, Lifecycle Report, Consumable, Spare Parts, Accessories, Mobile, SIM Card, System Administrator and User Access & Roles preview pages. Stock movements and mobile/SIM assignments share browser data with Employee Master. Roles and audit are browser-only demonstrations. SQL Server is disconnected pending workflow review. See docs/SQL_SERVER_PLAN.md. Dialogs use the shared responsive wider layout.
+
+### Final workflow verification
+
+Mobile replacement, storage status changes, site transfers and linked holder synchronization are implemented in the browser preview. Asset spreadsheet exchange includes accessory IDs. Device assignment details are exported for reference and edited through the assignment form. Django, Smart ID and isolated browser checks passed. SQL Server and secure server-side permissions remain pending workflow approval.
+
+### Inventory Actions menus
+
+Inventory master and administrator rows use the shared accessible portal Actions dropdown. Write actions remain subject to preview role checks. Browser workflow checks passed.
+
+### Administrator tabs
+
+System Administrator uses accessible Office-style tabs for each master. Arrow keys, Home and End switch tabs. The tab bar scrolls horizontally on smaller screens. Browser checks passed.
+
+### Scope of reference projects
+
+Keep the Dashboard as the original AMS-v4-2 report with illustrative data. Do not copy from AMS-Test unless the user explicitly requests a specific file, page or master. Limit reference-based changes to the requested scope.
+
+The AMS-Test Dashboard design must never be used as a reference for AMS-v4-2. This applies even when the user requests data, forms, code, or other features from AMS-Test. Preserve the original AMS-v4-2 Dashboard design and use only the specific requested non-Dashboard scope.

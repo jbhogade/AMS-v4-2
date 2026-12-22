@@ -104,7 +104,7 @@
     const existing=master.assets.find(a=>a.key===editingKey);
     const legacy=form.elements.legacy_id.value.trim();
     const code=typeCode(form.elements.asset_type.value,form.elements.category.value);
-    form.elements.asset_id.value=existing?existing.asset_id:legacy||(code?AmsAssetIds.nextBase(code,master.assets.concat(people.assetRecords)):"");
+    form.elements.asset_id.value=existing?existing.asset_id:legacy||(code?AmsAssetIds.nextBase(code,master.assets.concat(people.assetRecords),{...master.lookups,department:people.lookupShortNames?.department||master.lookups.department}):"");
   }
   form.elements.legacy_id.addEventListener("input",updateIdPreview);
   form.elements.category.addEventListener("change",()=>{fillLookups({asset_type:"",make:""});updateIdPreview();});
@@ -116,7 +116,7 @@
       if(required.some(k=>!data[k]))throw new Error("Complete all required fields.");
       const existing=master.assets.find(a=>a.key===editingKey);
       const code=typeCode(data.asset_type,data.category);
-      data.asset_id=existing?existing.asset_id:(data.legacy_id||AmsAssetIds.nextBase(code,master.assets.concat(people.assetRecords)));
+      data.asset_id=existing?existing.asset_id:(data.legacy_id||AmsAssetIds.nextBase(code,master.assets.concat(people.assetRecords),{...master.lookups,department:people.lookupShortNames?.department||master.lookups.department}));
       if(master.assets.some(a=>a.key!==editingKey&&norm(a.asset_id)===norm(data.asset_id)))throw new Error("This Asset ID already exists.");
       if(data.warranty_end&&data.purchase_date&&data.warranty_end<data.purchase_date)throw new Error("Warranty end must be on or after the purchase date.");
       if(data.cost&&(!Number.isFinite(Number(data.cost))||Number(data.cost)<0))throw new Error("Purchase cost must be a non-negative number.");
@@ -160,10 +160,10 @@
     const counts=[["Total assets",rows.length],["In store",rows.filter(a=>statusOf(a)==="In Store").length],["Assigned",rows.filter(a=>statusOf(a)==="Assigned").length],["Maintenance",rows.filter(a=>statusOf(a)==="Maintenance").length]];
     $("#asset-stats").innerHTML=counts.map(([label,n])=>'<article class="glass asset-stat"><small>'+esc(label)+'</small><b>'+n+'</b></article>').join("");
     $("#asset-rows").innerHTML=rows.map(a=>{
-      const assignment=activeAssignment(a), status=statusOf(a), holder=assignment?(owner(assignment)?.name||assignment.employee_name||assignment.employee_id):"—";
+      const assignment=activeAssignment(a), status=statusOf(a), holder=assignment?(owner(assignment)?.name||assignment.employee_name||assignment.employee_id)+(assignment.actual_user_id||assignment.actual_user_text?" · Actual: "+(people.employees.find(p=>p.id===assignment.actual_user_id)?.name||assignment.actual_user_text||assignment.actual_user_id):""):"—";
       const actions=["View","Edit"];
       if(status==="In Store")actions.push("Assign","Transfer site","Mark not working","Retire","Scrap");
-      if(status==="Assigned")actions.push("Return","Replace");
+      if(status==="Assigned")actions.push("Edit assignment","Return","Replace");
       if(status==="Maintenance")actions.push("Return to store","Retire","Scrap");
       return "<tr>"+[assetDisplayId(a,assignment),a.name,a.category,a.asset_type,a.make,a.model,a.model_number,a.product_number,a.serial,a.current_site,status,a.condition,holder].map(v=>"<td>"+esc(v||"—")+"</td>").join("")+
         '<td><div class="portal-menu" data-portal-menu data-menu-action="asset-row" data-row-key="'+esc(a.key)+'"><button type="button" class="portal-menu-trigger" data-menu-trigger aria-label="Actions for '+esc(a.asset_id)+'" aria-haspopup="menu" aria-expanded="false">Actions &#9662;</button><div class="portal-menu-panel" data-menu-panel role="menu" hidden>'+actions.map(v=>'<button type="button" role="menuitem" data-menu-value="'+esc(v)+'">'+esc(v)+'</button>').join("")+"</div></div></td></tr>";
@@ -178,6 +178,134 @@
   function employeeOptions() {
     return people.employees.filter(p=>p.status==="Active").sort((a,b)=>a.name.localeCompare(b.name)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name+" · "+p.id)+'</option>').join("");
   }
+  //-------------- Start Code for assignment people and quick add -----------------
+  function personName(person) {return person ? person.name+" · "+person.id : "";}
+  function personPicker(name,label,selected="",allowOther=false) {
+    const person=people.employees.find(p=>norm(p.id)===norm(selected));
+    const caption=person?personName(person):selected==="__other__"?"Other / Not in Employee Master":"Choose "+label;
+    return '<div class="asset-person-field" data-picker-field="'+esc(name)+'"><div class="asset-person-heading"><span>'+esc(label)+(name==="employee"?" *":" (optional)")+'</span><button type="button" class="asset-person-add" data-tooltip="Add an employee without leaving the assignment form." data-person-add="'+esc(name)+'" aria-label="Add employee for '+esc(label)+'">＋</button></div>'+
+      '<details class="asset-person-picker"><summary data-tooltip="Open the list and search by employee name or ID.">'+esc(caption)+'</summary><input type="search" placeholder="Search name or ID" aria-label="Search '+esc(label)+'" data-person-search><div class="asset-person-options"></div></details><input type="hidden" name="'+esc(name)+'" value="'+esc(selected)+'"></div>';
+  }
+  function renderPeopleOptions(field) {
+    const name=field.dataset.pickerField, input=field.querySelector('input[type="hidden"]'), search=field.querySelector('[data-person-search]');
+    const query=norm(search.value), direct=$("#asset-action-form").elements.employee?.value||"";
+    const candidates=people.employees.filter(p=>p.status==="Active"&&(name!=="actual_user"||norm(p.id)!==norm(direct)))
+      .sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})||a.id.localeCompare(b.id,undefined,{numeric:true}));
+    const option=(value,label)=>'<button type="button" data-person-value="'+esc(value)+'" aria-pressed="'+(input.value===value)+'">'+esc(label)+'</button>';
+    field.querySelector(".asset-person-options").innerHTML=(name==="actual_user"?option("","None — direct use")+option("__other__","Other / Not in Employee Master"):option("","Select employee"))+
+      candidates.filter(p=>norm(personName(p)+" "+p.department).includes(query)).map(p=>option(p.id,personName(p)+" · "+(p.department||""))).join("");
+  }
+  function setPerson(field,value) {
+    const input=field.querySelector('input[type="hidden"]'),person=people.employees.find(p=>norm(p.id)===norm(value));
+    input.value=value;
+    field.querySelector("summary").textContent=person?personName(person):value==="__other__"?"Other / Not in Employee Master":field.dataset.pickerField==="employee"?"Choose Direct Employee":"None — direct use";
+    field.querySelector("details").open=false;
+    field.querySelector("[data-person-search]").value="";
+    const other=$("#actual-user-other");
+    if(field.dataset.pickerField==="actual_user"&&other){other.hidden=value!=="__other__";other.querySelector("input").required=value==="__other__";}
+    if(field.dataset.pickerField==="employee"){
+      const actual=$('[data-picker-field="actual_user"]');
+      if(actual&&norm(actual.querySelector('input[type="hidden"]').value)===norm(value))setPerson(actual,"");
+    }
+    renderPeopleOptions(field);
+  }
+  function wirePeoplePickers() {
+    const box=$("#asset-action-fields");
+    box.querySelectorAll("[data-picker-field]").forEach(field=>{
+      const details=field.querySelector("details"),search=field.querySelector("[data-person-search]");
+      renderPeopleOptions(field);
+      details.addEventListener("toggle",()=>{
+        if(details.open){box.querySelectorAll(".asset-person-picker").forEach(other=>{if(other!==details)other.open=false;});search.value="";renderPeopleOptions(field);search.focus();}
+      });
+      search.addEventListener("input",()=>renderPeopleOptions(field));
+      search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();field.querySelector(".asset-person-options button:not([data-person-value=''])")?.click();}});
+      details.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();details.open=false;details.querySelector("summary").focus();}});
+      field.addEventListener("click",event=>{
+        const option=event.target.closest("[data-person-value]");
+        if(option){setPerson(field,option.dataset.personValue);details.querySelector("summary").focus();}
+        const add=event.target.closest("[data-person-add]");
+        if(add)openQuickPerson(add.dataset.personAdd);
+      });
+    });
+  }
+  function openQuickPerson(target) {
+    const panel=$("#asset-quick-person");panel.hidden=false;panel.dataset.target=target;
+    panel.querySelectorAll("[data-quick-field]").forEach(el=>{el.value="";el.disabled=false;});
+    panel.querySelector("[data-quick-error]").textContent="";
+    panel.querySelector("[data-quick-field]").focus();
+  }
+  function quickPersonPanel() {
+    const list=(key,id)=>'<datalist id="'+id+'">'+[...new Set(people.employees.map(p=>p[key]).filter(Boolean))].sort().map(v=>'<option value="'+esc(v)+'"></option>').join("")+'</datalist>';
+    return '<section class="asset-quick-person" id="asset-quick-person" hidden><h3>Add employee</h3><div class="asset-grid">'+
+      '<label>Employee ID *<input disabled data-quick-field="id" maxlength="60"></label><label>Full name *<input disabled data-quick-field="name" maxlength="120"></label>'+
+      '<label>Department *<input disabled data-quick-field="department" list="asset-quick-depts" maxlength="100"></label><label>Designation *<input disabled data-quick-field="designation" list="asset-quick-titles" maxlength="100"></label>'+
+      '<label>Site / Location (optional)<input disabled data-quick-field="site" list="asset-quick-sites" maxlength="100"></label><label>Contact (optional)<input disabled data-quick-field="contact" maxlength="40"></label>'+
+      '<label>Email (optional)<input disabled data-quick-field="email" type="email" maxlength="120"></label></div>'+
+      list("department","asset-quick-depts")+list("designation","asset-quick-titles")+list("site","asset-quick-sites")+
+      '<p class="asset-error" data-quick-error role="alert"></p><div class="asset-quick-buttons"><button type="button" data-quick-cancel>Cancel</button><button type="button" class="asset-primary" data-quick-save>Add employee</button></div></section>';
+  }
+  function wireQuickPerson() {
+    const panel=$("#asset-quick-person");if(!panel)return;
+    const close=()=>{panel.hidden=true;panel.querySelectorAll("[data-quick-field]").forEach(el=>{el.disabled=true;});};
+    panel.querySelector("[data-quick-cancel]").addEventListener("click",close);
+    panel.querySelector("[data-quick-save]").addEventListener("click",()=>{
+      const error=panel.querySelector("[data-quick-error]");error.textContent="";
+      try {
+        const data=Object.fromEntries([...panel.querySelectorAll("[data-quick-field]")].map(el=>[el.dataset.quickField,el.value.trim()]));
+        if(!data.id||!data.name||!data.department||!data.designation)throw new Error("Enter Employee ID, full name, department and designation.");
+        if(!panel.querySelector('[data-quick-field="email"]').checkValidity())throw new Error("Enter a valid email address.");
+        if(people.employees.some(p=>norm(p.id)===norm(data.id)))throw new Error("This Employee ID already exists.");
+        people.employees.push({...data,manager_id:"",manager_name:"",status:"Active"});
+        try{commit(true);}catch(e){reload();throw e;}
+        const field=$('[data-picker-field="'+panel.dataset.target+'"]');setPerson(field,data.id);close();
+        message("Employee added.");
+      }catch(e){error.textContent=e.message;}
+    });
+  }
+  // Validate the responsible employee and optional actual holder before changing any records.
+  function assignmentPeople(data) {
+    const direct=people.employees.find(p=>norm(p.id)===norm(data.employee)&&p.status==="Active");
+    if(!direct)throw new Error("Select an active Direct Employee.");
+    const actual= data.actual_user&&data.actual_user!=="__other__"
+      ? people.employees.find(p=>norm(p.id)===norm(data.actual_user)&&p.status==="Active") : null;
+    if(data.actual_user&&data.actual_user!=="__other__"&&!actual)throw new Error("Select an active actual user.");
+    if(actual&&norm(actual.id)===norm(direct.id))throw new Error("Choose a different actual user or None.");
+    const text=data.actual_user==="__other__"?String(data.actual_user_text||"").trim():"";
+    if(data.actual_user==="__other__"&&!text)throw new Error("Enter the actual user's name.");
+    if(!data.date)throw new Error("Select an assignment date.");
+    return {direct,actual,text};
+  }
+  //-------------- End Code for assignment people and quick add -------------------
+  // Read the accessory catalog without altering it during assignment.
+  function accessoryCatalog(asset){
+    try{
+      const raw=localStorage.getItem("ams-operations-preview-v1");
+      const catalog=raw?JSON.parse(raw).accessories:[{id:"ACC-00001",name:"Laptop charger",category:"IT Hardware",asset_type:"Laptop"}];
+      return (catalog||[]).filter(a=>norm(a.category)===norm(asset.category)&&norm(a.asset_type)===norm(asset.asset_type));
+    }catch(_){return [];}
+  }
+  function accessoryFields(asset,selected=[]){
+    const catalog=accessoryCatalog(asset);
+    return '<fieldset class="asset-accessories"><legend>Accessories (optional)</legend>'+
+      (catalog.length?catalog.map(a=>'<label class="asset-check"><input type="checkbox" name="accessory_ids" value="'+esc(a.id)+'" '+(selected.includes(a.id)?"checked":"")+'> '+esc(a.name)+'</label>').join(""):'<small>No matching accessories in the catalog.</small>')+'</fieldset>';
+  }
+  const replacementReasons=["Damaged / Faulty","Lost / Stolen","Upgrade","End of Life","Warranty Replacement","Other"];
+  // The same fields and validation are used for assignment and replacement.
+  function replacementFields() {
+    return '<div class="asset-no-old-fields"><label>Reason for replacement <select name="replacement_reason"><option value="">Select a reason</option>'+replacementReasons.map(r=>'<option>'+esc(r)+'</option>').join("")+'</select></label><label>Replacement note (optional)<textarea name="replacement_note" maxlength="1000" rows="2" placeholder="Details of the previous asset"></textarea></label></div>';
+  }
+  function wireReplacementFields() {
+    const check=$("#no-old-record"),fields=$("#asset-action-fields .asset-no-old-fields");
+    if(!check||!fields)return;
+    const sync=()=>{fields.hidden=!check.checked;fields.querySelector("select").required=check.checked;};
+    check.addEventListener("change",sync);sync();
+  }
+  function saveNoOldReplacement(asset,data,date) {
+    if(!replacementReasons.includes(data.replacement_reason))throw new Error("Select a reason for the replacement.");
+    asset.no_old_record=true;asset.replacement_reason=data.replacement_reason;
+    asset.replacement_note=String(data.replacement_note||"").trim();
+    addHistory(asset,"Replaced old asset (NO OLD RECORD)",{detail:data.replacement_reason+(asset.replacement_note?" · "+asset.replacement_note:""),date:date||dateToday()});
+  }
   function openAction(asset) {
     if(!asset)return;
     const assignment=activeAssignment(asset), box=$("#asset-action-fields");
@@ -186,22 +314,37 @@
     box.className="asset-action-fields";
     if(action==="Edit"){openEditor(asset);return;}
     if(action==="View") {
-      box.innerHTML="<dl>"+fields.map((k,i)=>"<dt>"+esc(labels[i])+"</dt><dd>"+esc(k==="status"?statusOf(asset):k==="asset_id"?assetDisplayId(asset):asset[k]||"—")+"</dd>").join("")+"</dl>"+(assignment?.actual_user_id?"<p>Actual user: "+esc(people.employees.find(p=>p.id===assignment.actual_user_id)?.name||assignment.actual_user_id)+"</p>":"")+"<h3>Lifecycle history</h3><ul class=\"asset-history\">"+
-        (asset.history||[]).map(h=>"<li>"+esc(h.event)+" · "+esc(new Date(h.at).toLocaleString())+" "+esc(h.detail||"")+"</li>").join("")+"</ul>";
-    } else if(action==="Assign") {
-      box.innerHTML='<label>Employee <select name="employee" required><option value="">Select employee</option>'+employeeOptions()+'</select></label><label>Actual user (optional) <select name="actual_user"><option value="">None</option>'+employeeOptions()+'</select></label><label>Assignment date <input name="date" type="date" required value="'+dateToday()+'"></label>';
-    } else if(action==="Transfer site") {
+      box.innerHTML=(asset.no_old_record?"<p><b>Replacement:</b> No old record · "+esc(asset.replacement_reason||"")+(asset.replacement_note?" · "+esc(asset.replacement_note):"")+"</p>":"")+"<dl>"+fields.map((k,i)=>"<dt>"+esc(labels[i])+"</dt><dd>"+esc(k==="status"?statusOf(asset):k==="asset_id"?assetDisplayId(asset):asset[k]||"—")+"</dd>").join("")+"</dl>"+(assignment?"<p>Direct employee: "+esc(owner(assignment)?.name||assignment.employee_id)+"</p>":"")+(assignment?.actual_user_id||assignment?.actual_user_text?"<p>Actual user: "+esc(people.employees.find(p=>p.id===assignment.actual_user_id)?.name||assignment.actual_user_text||assignment.actual_user_id)+"</p>":"")+"<h3>Lifecycle history</h3><ul class=\"asset-history\">"+
+        (asset.history||[]).map(h=>"<li>"+esc(h.event)+" · "+esc(new Date(h.at).toLocaleString())+(h.date?" · Date: "+esc(h.date):"")+" "+esc(h.detail||"")+"</li>").join("")+"</ul>";
+    } else if(action==="Assign"||action==="Edit assignment") {
+      const editing=action==="Edit assignment",selected=editing?assignment:null;
+      if(editing&&!selected)throw new Error("No active assignment exists.");
+      const actual=selected?.actual_user_id||(selected?.actual_user_text?"__other__":"");
+      box.innerHTML=personPicker("employee","Direct Employee",selected?.employee_id||"")+
+        '<small>Employee officially responsible for the asset.</small>'+personPicker("actual_user","Subordinate / Actual User",actual,true)+
+        '<label id="actual-user-other" '+(actual==="__other__"?"":"hidden")+'>Actual user name <input name="actual_user_text" maxlength="120" value="'+esc(selected?.actual_user_text||"")+'" placeholder="Name of unlisted user" '+(actual==="__other__"?"required":"")+'></label>'+
+        '<label>Assignment date <input name="date" type="date" required value="'+esc(selected?.issue_date||dateToday())+'"></label>'+
+        quickPersonPanel()+accessoryFields(asset,selected?.accessory_ids||[])+
+        '<label class="asset-check"><input type="checkbox" id="no-old-record" name="no_old_record" '+(asset.no_old_record?"checked":"")+'> Replaced with Old Asset (NO OLD RECORD)</label><small>Use when the previous asset has no record in the system.</small>'+replacementFields();
+      if(asset.no_old_record){box.querySelector('[name="replacement_reason"]').value=asset.replacement_reason||"";box.querySelector('[name="replacement_note"]').value=asset.replacement_note||"";}
+      wirePeoplePickers();wireQuickPerson();wireReplacementFields();
+     } else if(action==="Transfer site") {
       box.innerHTML='<label>New site <select name="site" required><option value="">Select site</option>'+lookupValues("site").filter(v=>norm(v)!==norm(asset.current_site)).map(v=>'<option>'+esc(v)+'</option>').join("")+'</select></label>';
     } else if(action==="Replace") {
-      box.innerHTML='<label>Replacement asset <select name="replacement" required><option value="">Select in-store asset</option>'+master.assets.filter(a=>a.key!==asset.key&&statusOf(a)==="In Store").map(a=>'<option value="'+esc(a.key)+'">'+esc(a.asset_id+" · "+a.name)+'</option>').join("")+'</select></label><p>The current asset will move to Maintenance. The replacement will be assigned to the same employee.</p>';
+      box.innerHTML='<label>Replacement asset <select name="replacement" required><option value="">Select in-store asset</option>'+master.assets.filter(a=>a.key!==asset.key&&statusOf(a)==="In Store").map(a=>'<option value="'+esc(a.key)+'">'+esc(a.asset_id+" · "+a.name)+'</option>').join("")+'<option value="__no_old__">Replaced with Old Asset (NO OLD RECORD)</option></select></label><p id="replacement-explanation">The current asset will move to Maintenance. The replacement will be assigned to the same employee.</p>'+replacementFields();
+      const select=box.querySelector('[name="replacement"]'),fields=box.querySelector(".asset-no-old-fields");
+      const sync=()=>{const noOld=select.value==="__no_old__";fields.hidden=!noOld;fields.querySelector("select").required=noOld;$("#replacement-explanation").textContent=noOld?"This asset keeps its assignment and status. No old asset record is created.":"The current asset will move to Maintenance. The replacement will be assigned to the same employee.";};
+      select.addEventListener("change",sync);sync();
     } else {
       box.innerHTML="<p>Confirm "+esc(action.toLowerCase())+" for "+esc(asset.name)+"."+(action==="Return"&&assignment?" Current holder: "+esc(owner(assignment)?.name||assignment.employee_name||assignment.employee_id)+".":"")+"</p>";
     }
     $("#asset-action-dialog").showModal();
   }
-  function issue(asset,person,date) {
+  function issue(asset,person,date,actual=null,actualText="") {
     people.assetRecords.push({record_id:"AR-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),assigned_at:new Date().toISOString(),employee_id:person.id,employee_name:person.name,asset_id:asset.asset_id,is_legacy_id:asset.is_legacy_id!==false,ams_asset_id:asset.ams_asset_id||"",site_short:AmsAssetIds.shortFor("site",asset.current_site,master.lookups),asset_name:asset.name,category:asset.asset_type,site:asset.current_site,issue_date:date,condition:asset.condition,assignment_status:"Assigned"});
-    addHistory(asset,"Assigned",{detail:person.name+" · "+person.id});
+    const record=people.assetRecords.at(-1);
+    record.actual_user_id=actual?.id||"";record.actual_user_text=actualText||"";
+    addHistory(asset,"Assigned",{detail:person.name+" · "+person.id+(actual||actualText?" · Actual user: "+(actual?.name||actualText):""),date});
   }
   function returnAssignment(asset,record) {
     record.assignment_status="Returned";record.returned_at=new Date().toISOString();record.exit_employee_id=record.employee_id;
@@ -211,20 +354,44 @@
     event.preventDefault();$("#asset-action-error").textContent="";
     try {
       const asset=master.assets.find(a=>a.key===actionKey);if(!asset)throw new Error("Asset no longer exists.");
-      const current=activeAssignment(asset),status=statusOf(asset),data=Object.fromEntries(new FormData(event.currentTarget));
+      const current=activeAssignment(asset),status=statusOf(asset),formData=new FormData(event.currentTarget),data=Object.fromEntries(formData);
+      const accessoryIds=formData.getAll("accessory_ids"),catalog=accessoryCatalog(asset);
+      if(accessoryIds.some(id=>!catalog.some(a=>a.id===id)))throw new Error("The accessory catalog changed. Reopen the form.");
       let withPeople=false;
-      if(action==="Assign") {
-        const person=people.employees.find(p=>p.id===data.employee&&p.status==="Active");
-        if(status!=="In Store"||!person)throw new Error("Select an active employee for an in-store asset.");
-        issue(asset,person,data.date);if(data.actual_user)people.assetRecords.at(-1).actual_user_id=data.actual_user;withPeople=true;
+      if(action==="Assign"||action==="Edit assignment") {
+        const {direct,actual,text}=assignmentPeople(data);
+        if(action==="Assign"&&status!=="In Store")throw new Error("Only an in-store asset can be assigned.");
+        if(action==="Edit assignment"&&!current)throw new Error("No active assignment exists.");
+        if(data.no_old_record&&!replacementReasons.includes(data.replacement_reason))throw new Error("Select a reason for the replacement.");
+        if(action==="Assign"){
+          issue(asset,direct,data.date,actual,text);
+          const record=people.assetRecords.at(-1);record.accessory_ids=accessoryIds;record.accessory_names=catalog.filter(a=>accessoryIds.includes(a.id)).map(a=>a.name);
+        }
+        else {
+          const previous={employee_id:current.employee_id,actual_user_id:current.actual_user_id||"",actual_user_text:current.actual_user_text||"",issue_date:current.issue_date};
+          Object.assign(current,{employee_id:direct.id,employee_name:direct.name,actual_user_id:actual?.id||"",actual_user_text:text,issue_date:data.date,accessory_ids:accessoryIds,accessory_names:catalog.filter(a=>accessoryIds.includes(a.id)).map(a=>a.name),updated_at:new Date().toISOString()});
+          addHistory(asset,previous.employee_id===direct.id?"Assignment updated":"Reassigned",{detail:direct.name+(actual||text?" · Actual user: "+(actual?.name||text):""),date:data.date,previous});
+        }
+        if(data.no_old_record) {
+          if(!asset.no_old_record||asset.replacement_reason!==data.replacement_reason||asset.replacement_note!==String(data.replacement_note||"").trim())saveNoOldReplacement(asset,data,data.date);
+        } else if(action==="Edit assignment"&&asset.no_old_record) {
+          asset.no_old_record=false;asset.replacement_reason="";asset.replacement_note="";
+          addHistory(asset,"Replacement marker cleared",{date:data.date});
+        }
+        withPeople=true;
       } else if(action==="Return") {
         if(!current)throw new Error("No active assignment exists.");
         returnAssignment(asset,current);asset.status="In Store";withPeople=true;
       } else if(action==="Replace") {
+        if(data.replacement==="__no_old__") {
+          if(!current)throw new Error("No active assignment exists.");
+          saveNoOldReplacement(asset,data,dateToday());
+        } else {
         const replacement=master.assets.find(a=>a.key===data.replacement),person=owner(current);
         if(!current||!person||person.status!=="Active"||!replacement||statusOf(replacement)!=="In Store")throw new Error("Select an available replacement and confirm the current holder is active.");
         returnAssignment(asset,current);asset.status="Maintenance";addHistory(asset,"Replaced",{detail:replacement.asset_id});
-        issue(replacement,person,dateToday());if(current.actual_user_id)people.assetRecords.at(-1).actual_user_id=current.actual_user_id;withPeople=true;
+        issue(replacement,person,dateToday(),people.employees.find(p=>p.id===current.actual_user_id)||null,current.actual_user_text||"");withPeople=true;
+        }
       } else if(action==="Transfer site") {
         if(status!=="In Store"||!data.site)throw new Error("Only in-store assets can be transferred here.");
         const from=asset.current_site;asset.current_site=data.site;addHistory(asset,"Site transferred",{detail:from+" → "+data.site});
@@ -240,8 +407,8 @@
   document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$("#"+b.dataset.close).close()));
   $("#asset-add").addEventListener("click",()=>openEditor());
   //-------------- Start Code for Asset spreadsheet exchange -----------------
-  const bulkFields=[...fields,"assigned_to","actual_user","assignment_date","full_asset_id"];
-  const bulkLabels=[...labels,"Assigned Employee ID","Actual User ID","Assignment Date","Full Asset ID"];
+  const bulkFields=[...fields,"assigned_to","actual_user","assignment_date","full_asset_id","actual_user_text","accessory_ids"];
+  const bulkLabels=[...labels,"Direct Employee ID","Actual User ID","Assignment Date","Full Asset ID","Unlisted Actual User Name","Accessory IDs"];
   const bulkRequired=required.slice();
   const normalizeHeading=value=>norm(value).replace(/^\uFEFF/,"").replace(/\s*\(optional\)\s*$/i,"").replace(/[^a-z0-9]/g,"");
   const aliases={
@@ -264,8 +431,8 @@
     return [headings,...master.assets.map(asset=>{
       const assignment=activeAssignment(asset);
       const values={...asset,status:statusOf(asset),assigned_to:assignment?.employee_id||"",
-        actual_user:assignment?.actual_user_id||"",assignment_date:assignment?.issue_date||"",
-        full_asset_id:assetDisplayId(asset,assignment)};
+        actual_user:assignment?.actual_user_id||"",actual_user_text:assignment?.actual_user_text||"",assignment_date:assignment?.issue_date||"",
+        full_asset_id:assetDisplayId(asset,assignment),accessory_ids:(assignment?.accessory_ids||[]).join("|")};
       return bulkFields.map(key=>values[key]??"");
     })];
   }
@@ -287,7 +454,7 @@
         ["Required: Category, Asset Type, Make, Asset Name, Purchase Site and Current Site."],
         ["Leave Asset ID and Legacy Asset ID blank to generate a new ID. Enter an existing Asset ID to update its record."],
         ["All other columns are optional. Blank status defaults to In Store for new assets."],
-        ["Assigned Employee ID and Actual User ID use Employee Master IDs. Existing assignments cannot be moved by import."],
+        ["Direct Employee ID and Actual User ID use Employee Master IDs. Alternatively enter an unlisted actual user's name. Existing assignments cannot be moved by import."],
         ["Dates use YYYY-MM-DD or DD/MM/YYYY. Keep the headings on the Asset Master sheet."],
         ["Full Asset ID is calculated and ignored on import. Changes are stored in this browser only."]
       ];
@@ -380,7 +547,9 @@
         if(values.assigned_to&&!requested)throw new Error("Assigned Employee ID is missing or inactive.");
         if(values.actual_user&&!actual)throw new Error("Actual User ID is missing or inactive.");
         if(current&&requested&&norm(current.employee_id)!==norm(requested.id))throw new Error("Use Return and Assign to change the current holder.");
-        if(actual&&!current&&!requested)throw new Error("Actual User requires an assigned employee.");
+        if((actual||values.actual_user_text)&&!current&&!requested)throw new Error("Actual User requires a Direct Employee.");
+        if(actual&&values.actual_user_text)throw new Error("Use an Actual User ID or an unlisted name, not both.");
+        if(actual&&norm(actual.id)===norm((current?.employee_id||requested?.id)))throw new Error("Actual User must differ from Direct Employee.");
         if(current&&norm(values.current_site)!==norm(existing.current_site))throw new Error("Use the asset workflow to change the assigned site's location.");
         const status=values.status;
         if(status&&![...statuses,"Assigned"].includes(status))throw new Error("Invalid status.");
@@ -389,7 +558,12 @@
         if(existing&&!current&&requested&&existing.status!=="In Store")throw new Error("Return the asset to store before assigning it.");
         if(!current&&requested&&status&&status!=="Assigned")throw new Error("Use Assigned status or leave status blank when assigning.");
         const code=typeCode(values.asset_type,values.category);
-        const asset=existing||{key:uid(),asset_id:supplied||AmsAssetIds.nextBase(code,master.assets.concat(people.assetRecords)),
+        // Validate accessory IDs against the selected category and type before changing records.
+        const accessoryIds=values.accessory_ids?values.accessory_ids.split("|").map(v=>v.trim()).filter(Boolean):[];
+        const catalog=accessoryCatalog({category:values.category,asset_type:values.asset_type});
+        if(accessoryIds.some(id=>!catalog.some(a=>a.id===id)))throw new Error("Unknown or incompatible accessory ID.");
+        if(accessoryIds.length&&!current&&!requested)throw new Error("Accessories require an active assignment.");
+        const asset=existing||{key:uid(),asset_id:supplied||AmsAssetIds.nextBase(code,master.assets.concat(people.assetRecords),{...master.lookups,department:people.lookupShortNames?.department||master.lookups.department}),
           legacy_id:supplied||"",is_legacy_id:Boolean(supplied),ams_asset_id:AmsAssetIds.nextAms(code,master.assets),history:[]};
         const editable=fields.filter(key=>!["asset_id","legacy_id","status"].includes(key));
         editable.forEach(key=>{if(header.indices[key]>=0)asset[key]=values[key];});
@@ -397,10 +571,13 @@
         if(status&&status!=="Assigned")asset.status=status;
         if(!existing)master.assets.push(asset);
         if(requested&&!current){
-          issue(asset,requested,values.assignment_date||dateToday());
-          if(actual)people.assetRecords.at(-1).actual_user_id=actual.id;
+          issue(asset,requested,values.assignment_date||dateToday(),actual,values.actual_user_text);
           changedPeople=true;
-        } else if(current&&actual){current.actual_user_id=actual.id;changedPeople=true;}
+        } else if(current&&(actual||values.actual_user_text)){current.actual_user_id=actual?.id||"";current.actual_user_text=values.actual_user_text||"";changedPeople=true;}
+        if(header.indices.accessory_ids>=0&&(current||requested)){
+          const record=current||activeAssignment(asset);
+          if(record){record.accessory_ids=accessoryIds;record.accessory_names=catalog.filter(a=>accessoryIds.includes(a.id)).map(a=>a.name);changedPeople=true;}
+        }
         seen.add(norm(asset.asset_id));
         addHistory(asset,existing?"Updated by import":"Imported");
         changed=true;results.push({row:i+1,id:asset.asset_id,result:existing?"updated":"added"});

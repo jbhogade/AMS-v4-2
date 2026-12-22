@@ -34,3 +34,28 @@
 .asset-dialog [hidden]{display:none!important}
 .asset-action-fields dl{display:grid;grid-template-columns:1fr 1.5fr;gap:6px 12px;margin:0;font-size:14px}.asset-action-fields dt{color:var(--muted)}.asset-action-fields dd{margin:0;overflow-wrap:anywhere}
 /*-------------- End of the code -------------------*/
+
+/*-------------- Start Code for replacement fields -----------------*/
+.asset-no-old-fields{display:grid;gap:10px}
+.asset-no-old-fields[hidden]{display:none}
+.asset-action-fields .asset-check{flex-direction:row;align-items:center;gap:8px}
+.asset-check input{width:auto}
+.asset-action-fields small{color:var(--muted)}
+/*-------------- End of the code -------------------*/
+
+/*-------------- Start Code for assignment people -----------------*/
+.asset-person-field{display:grid;gap:5px}
+.asset-person-heading,.asset-quick-buttons{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.asset-person-heading{color:var(--muted);font-size:13px;font-weight:600}
+.asset-person-add{color:var(--accent)!important;padding:5px 10px!important}
+.asset-person-picker{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px}
+.asset-person-picker summary{cursor:pointer;color:var(--text);font-size:15px}
+.asset-person-picker input{margin-top:8px}
+.asset-person-options{display:grid;gap:3px;max-height:175px;overflow:auto;margin-top:6px}
+.asset-person-options button{text-align:left;white-space:normal}
+.asset-person-options button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.asset-quick-person{border:1px solid var(--line);border-radius:10px;padding:12px}
+.asset-quick-buttons{justify-content:flex-end;margin-top:8px}
+.asset-action-fields small{line-height:1.4}
+.asset-person-picker summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+/*-------------- End of the code -------------------*/

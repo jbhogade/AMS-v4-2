@@ -1,0 +1,11 @@
+#-------------- Start Code for local development exclusions -----------------
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.sqlite3
+.vscode/
+tmp/
+#-------------- End of the code ------------------------------
