@@ -385,3 +385,21 @@
 
 ## 2026-12-22 17:44:51 Asia/Kolkata — AMS-Test reference boundary
 - Recorded the instruction in CLAUDE.md to exclude AMS-Test Dashboard design from future reference work.
+
+## 2026-12-24 17:22:37 Asia/Kolkata — Handover facility check marks
+- Render saved Revoke, Return, N/A and Mobile reset selections as printable check marks on the Asset Handover Form. Unselected clearance items remain blank.
+
+## 2026-12-24 17:27:26 Asia/Kolkata — Email exit remarks
+- Added an editable Email Login reminder to back up email for safety and security, obtain HOD confirmation, reset credentials and two-step authentication, and revoke access. The existing handover print includes the saved remarks.
+
+## 2026-12-24 17:30:15 Asia/Kolkata — Existing email exit remarks
+- Added the email backup reminder to saved exit reports and earlier snapshots with Email Login or Email Access selected for revocation. Existing remarks are preserved and duplicate reminders are avoided.
+
+## 2026-12-24 17:36:48 Asia/Kolkata — Email handover note for review
+- Displayed the proposed email backup message on Employee Exit for later review. Automatic insertion and updates to saved reports are paused. Existing remarks are preserved.
+
+## 2026-12-24 17:38:47 Asia/Kolkata — Email review note wording
+- Replaced the proposed Email Login note with the user's exact wording on the Employee Exit page. The wording remains pending review.
+
+## 2026-12-24 17:44:27 Asia/Kolkata — Email note visibility
+- Displayed the review note on the Employee Master page and included it in handover printouts when Email Login was selected for revocation. Existing remarks remain unchanged.

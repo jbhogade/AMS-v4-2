@@ -168,3 +168,23 @@ System Administrator uses accessible Office-style tabs for each master. Arrow ke
 Keep the Dashboard as the original AMS-v4-2 report with illustrative data. Do not copy from AMS-Test unless the user explicitly requests a specific file, page or master. Limit reference-based changes to the requested scope.
 
 The AMS-Test Dashboard design must never be used as a reference for AMS-v4-2. This applies even when the user requests data, forms, code, or other features from AMS-Test. Preserve the original AMS-v4-2 Dashboard design and use only the specific requested non-Dashboard scope.
+
+### Handover print check marks
+
+The Asset Handover Form renders saved facility selections with static check marks for printing and PDF export. Unselected clearance items remain blank.
+
+### Email Login exit reminder
+
+Selecting Revoke for Email Login adds an editable backup and HOD confirmation reminder to Exit Remarks. The saved remarks appear on the handover print.
+
+### Existing email exit remarks
+
+Opening Employee Master updates saved exit reports and prior snapshots with email revocation selected. The reminder is added once and existing remarks are preserved.
+
+### Email handover wording pending review
+
+The Employee Exit page displays the proposed email backup message for discussion. The wording and process remain undecided. Existing remarks are preserved.
+
+The Email Login review note uses the user's supplied wording. The wording and process remain pending a later decision.
+
+The email review note is visible on Employee Master and Employee Exit. Handover printouts show it for saved email revocations. Its wording remains pending review.
