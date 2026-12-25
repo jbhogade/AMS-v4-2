@@ -4,6 +4,7 @@ from django.http import Http404
 from django.shortcuts import render
 from assets.views import SAMPLE_ASSETS
 from employees.views import SAMPLE_EMPLOYEES
+from .availability import UNDER_PROCESS_PAGES
 
 PAGES = {
     "distribution": ("Asset Distribution", "Review direct and team holdings by employee."),
@@ -23,6 +24,10 @@ def portal_page(request, page):
     if page not in PAGES:
         raise Http404("Unknown inventory page")
     title, description = PAGES[page]
+    if page in UNDER_PROCESS_PAGES:
+        return render(request, "operations/under_process.html", {
+            "current_page": page, "page_title": title,
+        })
     return render(request, "operations/portal.html", {
         "current_page": page, "page_title": title, "description": description,
         "seed": {"employees": SAMPLE_EMPLOYEES, "assets": SAMPLE_ASSETS},

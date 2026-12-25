@@ -27,3 +27,9 @@ html body dialog.emp-dialog#exit-dialog{width:min(1320px,96vw);max-width:96vw}
 html body dialog.emp-dialog#asset-report-scope-dialog,
 html body dialog.emp-dialog#asset-entry-dialog{width:min(1080px,96vw);max-width:96vw}
 /*-------------- End of the code -------------------*/
+
+/* Start Code for inventory pages under process */
+.sidebar .nav-link[data-under-process=true] .nav-label::after{content:"Under Process";display:block;font-size:10px;color:var(--muted);font-weight:400}
+.availability-message{padding:22px;border-radius:12px}
+.availability-message h2{margin:0 0 6px;color:var(--accent);font-size:20px}
+/* End of the code */

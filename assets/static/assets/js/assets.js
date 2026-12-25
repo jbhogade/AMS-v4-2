@@ -35,6 +35,7 @@
       localStorage.setItem(MASTER_KEY,next);
     } catch(error) {
       if(withPeople){if(peopleRaw===null)localStorage.removeItem(PEOPLE_KEY);else localStorage.setItem(PEOPLE_KEY,peopleRaw);}
+      reload();
       throw error;
     }
     reload();render();
@@ -280,7 +281,7 @@
   function accessoryCatalog(asset){
     try{
       const raw=localStorage.getItem("ams-operations-preview-v1");
-      const catalog=raw?JSON.parse(raw).accessories:[{id:"ACC-00001",name:"Laptop charger",category:"IT Hardware",asset_type:"Laptop"}];
+      const catalog=raw?JSON.parse(raw).accessories:[];
       return (catalog||[]).filter(a=>norm(a.category)===norm(asset.category)&&norm(a.asset_type)===norm(asset.asset_type));
     }catch(_){return [];}
   }

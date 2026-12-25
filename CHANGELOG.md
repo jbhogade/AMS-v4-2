@@ -1,5 +1,41 @@
 # Change Record
 
+## 2026-12-25 14:27:56 Asia/Kolkata — Temporary development access
+
+- Enabled direct portal access for trusted development client IPs in DEBUG mode.
+- Kept root management, backup controls and Django admin protected.
+- Added configuration, tests and instructions for restoring login.
+
+
+## 2026-12-25 12:52:56 Asia/Kolkata — Email handover note placement
+
+- Removed the email review note from Employee Master and the Exit dialog.
+- Kept the supplied note on Asset Handover Form prints when Email Login or Email Access is marked Revoke.
+
+
+## 2026-12-25 12:45:57 Asia/Kolkata — Protected recovery and SQL backup
+
+- Added encrypted external root snapshots, missing/stale detection, and explicit recovery commands.
+- Added root-only SQL Server copy-only backup page and attempt history.
+- Added setup guidance, secret exclusions and recovery tests. SQL Server execution remains unverified without an instance.
+
+
+## 2026-12-25 10:54:58 Asia/Kolkata — User Master and roles
+
+- Added Django User Master, five server-enforced roles, account creation and editing, password reset and first-sign-in password changes.
+- Added interactive create_ams_root, account security events and login throttling.
+- Updated navigation, data authorization, setup instructions and tests. No AMS-Test credentials were copied.
+
+
+## 2026-12-25 10:37:10 Asia/Kolkata — Persistent data and sample cleanup
+
+- Removed built-in sample employees, assets, inventory and dashboard figures. Dashboard reports current database counts.
+- Added Django records tables, migrations, authenticated data endpoints, revision checks and a browser storage adapter.
+- Added SQL Server configuration for AMS-v4-2, database creation and connection-check commands. SQLite remains the default local test backend.
+- Added Data setup for guarded browser import and removal of unchanged known samples. Other browser records are preserved.
+- Updated SETUP.md and CLAUDE.md. Local SQLite migrations and automated tests passed. A default local SQL Server connection was unavailable.
+
+
 ## 2026-12-08 13:20:13 Asia/Kolkata
 - Created the Django project package and dashboard app.
 - Added report-only dashboard with sample metrics, inventory, category overview, and activity.
@@ -403,3 +439,9 @@
 
 ## 2026-12-24 17:44:27 Asia/Kolkata — Email note visibility
 - Displayed the review note on the Employee Master page and included it in handover printouts when Email Login was selected for revocation. Existing remarks remain unchanged.
+
+## 2026-12-25 09:48:16 Asia/Kolkata — Inventory pages under process
+- Marked sidebar pages below Assets as Under Process and added a shared page for their direct URLs.
+
+## 2026-12-25 09:49:49 Asia/Kolkata — Remove email handover remark
+- Removed the specified email backup sentence from saved exit remarks and handover prints, including previous exit snapshots. Other remarks are retained.

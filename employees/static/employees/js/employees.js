@@ -3,6 +3,28 @@
   "use strict";
   // Employee records are kept in this browser only; this script makes no network or database requests.
   const STORAGE_KEY = "ams-employee-master-v3";
+  //-------------- Start Code for removing the retired email remark -----------------
+  // Remove only the specified sentence while keeping other handover remarks.
+  function cleanHandoverRemarks(value){
+    const original=String(value??"");
+    const cleaned=original.replace(/(?:Exit\s*\/\s*Handover\s+Remarks:\s*)?Back up the employee[’']s email for safety and security\.\s+Once the backup is complete and the HOD confirms, reset the email password and two-step authentication, then revoke email access\./gi,"");
+    return cleaned===original?original:cleaned.trim();
+  }
+  function cleanSavedHandoverRemarks(reports){
+    let changed=false;
+    function clean(report){
+      if(!report||typeof report!=="object")return;
+      if(typeof report.remarks==="string"){
+        const cleaned=cleanHandoverRemarks(report.remarks);
+        if(cleaned!==report.remarks){report.remarks=cleaned;changed=true;}
+      }
+      if(Array.isArray(report.prior_exit_snapshots))report.prior_exit_snapshots.forEach(clean);
+    }
+    if(reports&&typeof reports==="object")Object.values(reports).forEach(clean);
+    return changed;
+  }
+  //-------------- End of the code -------------------
+
 
   const seed = JSON.parse(document.querySelector("#employee-preview-data").textContent);
   const fields = ["id", "name", "department", "designation", "site", "manager_name", "manager_id", "contact", "email", "status"];
@@ -25,7 +47,14 @@
   const form = $("#employee-form"), formDialog = $("#employee-dialog"), profileDialog = $("#profile-dialog");
   // Load this version of browser data, or migrate records from the previous Employee preview key.
   try {
-    const current = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    const storedEmployeeData=localStorage.getItem(STORAGE_KEY);
+    const current=JSON.parse(storedEmployeeData||"null");
+    if(current&&cleanSavedHandoverRemarks(current.exitReports)){
+      try{
+        if(localStorage.getItem(STORAGE_KEY)===storedEmployeeData)
+          localStorage.setItem(STORAGE_KEY,JSON.stringify(current));
+      }catch(error){console.warn("The updated handover remarks could not be saved.",error);}
+    }
     const previous = JSON.parse(localStorage.getItem("ams-employees-preview-v2") || "null");
     if (current && Array.isArray(current.employees)) { employees = current.employees.map(normalize); departmentOptions = Array.isArray(current.departments) ? current.departments : [...new Set(employees.map(row => row.department).filter(Boolean))]; designationOptions = Array.isArray(current.designations) ? current.designations : [...new Set(employees.map(row => row.designation).filter(Boolean))]; siteOptions = Array.isArray(current.sites) ? current.sites : [...new Set(employees.map(row => row.site).filter(Boolean))]; lookupShortNames = current.lookupShortNames && typeof current.lookupShortNames === "object" ? current.lookupShortNames : lookupShortNames; assetRecords = Array.isArray(current.assetRecords) ? current.assetRecords : []; exitReports = current.exitReports && typeof current.exitReports === "object" ? current.exitReports : {}; }
     else if (previous && Array.isArray(previous.employees)) employees = previous.employees.map(normalize);
@@ -39,8 +68,19 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({employees, departments:departmentOptions, designations:designationOptions, sites:siteOptions, lookupShortNames, assetRecords, exitReports}));
     } catch (error) {
-      console.error("Browser preview data could not be written to local storage.", error);
-      if (!silent) alert("Browser storage is unavailable; changes may not survive refresh.");
+      console.error("Employee data could not be saved.", error);
+      // Restore the last successfully loaded database state after a failed save.
+      try {
+        const stored=JSON.parse(localStorage.getItem(STORAGE_KEY)||"null")||{};
+        employees=(stored.employees||seed.employees).map(normalize);
+        departmentOptions=stored.departments||[];
+        designationOptions=stored.designations||[];
+        siteOptions=stored.sites||[];
+        lookupShortNames=stored.lookupShortNames||{department:{},designation:{},site:{}};
+        assetRecords=stored.assetRecords||[];exitReports=stored.exitReports||{};
+        render();
+      } catch (_) {}
+      if (!silent) alert(error.message||"Employee data could not be saved.");
       return false;
     }
     render();
@@ -287,7 +327,7 @@
     if (values.site && !siteOptions.some(value => value.toLowerCase() === values.site.toLowerCase())) siteOptions.push(values.site);
     if (editingId) { const index = employees.findIndex(row => row.id === editingId); values.facility_assignments=employees[index].facility_assignments||[]; employees[index] = values; }
     else employees.unshift(values);
-    sort = {field:"id", direction:1}; save(); formDialog.close();
+    sort = {field:"id", direction:1}; if(save()) formDialog.close();
   });
   // Register the employee form and inline lookup controls.
   function downloadCsv(rows, filename) {
@@ -352,7 +392,7 @@
     });
     // Return the directory to ascending Employee ID order after import.
     sort = {field:"id", direction:1};
-    save();
+    if(!save())return;
     $("#import-report-content").innerHTML=`<p>Imported or updated ${incoming.length} employee record(s).</p>${errors.length?`<ul>${errors.map(message=>`<li>${escapeHtml(message)}</li>`).join("")}</ul>`:"<p>No row errors.</p>"}`;
     $("#import-report-dialog").showModal();
   }  // Wire search, filters, sorting, employee actions, template downloads, and imports/exports.
@@ -376,7 +416,8 @@
     lookupShortNames[kind][selected] = shortName;
     form.elements[kind].value = selected;
     editor.hidden = true; input.value = ""; shortInput.value = ""; error.textContent = "";
-    save(); form.elements[kind].focus();
+    if(!save()){editor.hidden=false;input.value=value;shortInput.value=shortName;return;}
+    form.elements[kind].focus();
   }  document.querySelectorAll("[data-add-lookup]").forEach(button => button.addEventListener("click", () => {
     const kind = button.dataset.addLookup;
     const editor = document.querySelector(`[data-lookup-editor="${kind}"]`);
@@ -770,12 +811,13 @@
     const noteRows=[];
     direct.concat(team).forEach(item=>{const tag=formatAssetRecordId(item)||item.asset_name||"Asset";if(item.notes)noteRows.push(`<p><b>${esc(tag)} - Remarks (on record):</b> ${esc(item.notes)}</p>`);});
     direct.forEach(item=>{const tag=formatAssetRecordId(item)||item.asset_name||"Asset",status=item.exit_disposition==="give"?`Transferred to ${item.exit_recipient_name||"another employee"}`:"Returned to store";noteRows.push(`<p><b>${esc(tag)} - Exit / Return / Give:</b> ${esc(status)}${item.issue_date?` · Issue date: ${esc(item.issue_date)}`:""}</p>`);});
-    if(report.remarks)noteRows.push(`<p><b>Exit / Handover Remarks:</b> ${esc(report.remarks)}</p>`);
+    const printableRemarks=cleanHandoverRemarks(report.remarks);
+    if(printableRemarks)noteRows.push(`<p><b>Exit / Handover Remarks:</b> ${esc(printableRemarks)}</p>`);
     //-------------- Start Code for the email handover review note on print -----------------
     const emailSelected=(report.facilities_to_disable||[]).some(name=>["email login","email access"].includes(String(name).trim().toLowerCase()));
-    const emailReviewText=$("#email-handover-review-text")?.textContent.trim()||"";
+    const emailReviewText="Email Password and Two Step Authorisation reset for email backup, once done and confirm by HOD than we will Revoke.";
     if(emailSelected&&emailReviewText&&!String(report.remarks||"").includes(emailReviewText))
-      noteRows.push(`<p><b>Email Login note for review:</b> ${esc(emailReviewText)}</p>`);
+      noteRows.push(`<p><b>Email Login note for review:</b> ${esc(emailReviewText)}<br><em>Wording and process to be decided later.</em></p>`);
     //-------------- End of the code -------------------
     if(!noteRows.length)noteRows.push(`<p class="muted">No remarks recorded against the asset(s) in the system.</p>`);
     const details=`<table class="details"><tbody><tr>${cell("Employee ID",report.employee_id)}${cell("Full Name",report.employee_name)}</tr><tr>${cell("Department",report.department)}${cell("Designation",report.designation)}</tr><tr>${cell("Site / Location",report.site||employee.site)}${cell("Reporting Manager",manager)}</tr><tr>${cell("New Incharge / HOD",incharge)}<td></td></tr><tr><td colspan="2" class="reason"><small>Exit Reason</small><b>${esc(report.reason||"—")}</b><div class="write-line"></div></td></tr><tr>${cell("Date of Exit",formatReportDate(report.exit_date))}${cell("Form Generated",formatReportDate(localDateInputValue(printedAt)))}</tr><tr>${cell("Handover Date / Time",formatTime(handedAt))}${cell("Print Date / Time",formatTime(printedAt))}</tr><tr>${cell("Assets Returned",String(returned.length))}${cell("Assets Given to Other Employee",given.length?String(given.length):"N/A")}</tr></tbody></table>`;

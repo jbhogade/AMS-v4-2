@@ -1,0 +1,9 @@
+{% extends "dashboard/base.html" %}
+<!-- Start Code for account entry -->
+{% block title %}Account details · AMS{% endblock %}
+{% block breadcrumb %}User Master{% endblock %}
+{% block page_content %}
+<div class="heading"><div><small class="eyebrow">User Master</small><h1>{% if editing %}Edit account{% else %}Add user{% endif %}</h1></div></div>
+<article class="glass panel"><form class="account-form" method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save account</button> <a href="{% url 'user_master' %}">Cancel</a></form></article>
+{% endblock %}
+<!-- End Code for account entry -->
