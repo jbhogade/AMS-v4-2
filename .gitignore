@@ -9,3 +9,8 @@ __pycache__/
 .vscode/
 tmp/
 #-------------- End of the code ------------------------------
+
+# Never commit database backups or recovery secrets.
+*.bak
+*.vault
+*.key

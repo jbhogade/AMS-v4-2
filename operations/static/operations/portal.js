@@ -45,7 +45,7 @@
   }
   function close(){dialog.close();mode="";selected="";}
   document.querySelectorAll("[data-ops-close]").forEach(b=>b.addEventListener("click",close));
-  function commit(changed,message){A.save(state,changed);reload();close();render();msg(message);}
+  function commit(changed,message){try{A.save(state,changed);}catch(error){reload();throw error;}reload();close();render();msg(message);}
   function formValues(){return Object.fromEntries(new FormData(form));}
   function renderTools(){
     const tools=q("#ops-tools");

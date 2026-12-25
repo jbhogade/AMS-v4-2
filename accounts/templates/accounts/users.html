@@ -1,0 +1,12 @@
+{% extends "dashboard/base.html" %}
+<!-- Start Code for User Master -->
+{% block title %}User Master · AMS{% endblock %}
+{% block breadcrumb %}User Master{% endblock %}
+{% block page_content %}
+<div class="heading"><div><small class="eyebrow">Administration</small><h1>User Master</h1><p>Manage AMS-v4-2 login accounts and roles.</p></div><a class="badge" href="{% url 'account_create' %}">＋ Add user</a></div>
+<article class="glass panel tablepanel"><div class="tablewrap"><table><thead><tr><th>USERNAME</th><th>FULL NAME</th><th>ROLE</th><th>SITE</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>
+{% for row in users %}<tr><td>{{ row.user.username }}</td><td>{{ row.user.first_name }}</td><td>{{ row.role }}</td><td>{{ row.site|default:"—" }}</td><td>{{ row.user.is_active|yesno:"Active,Inactive" }}</td><td><a href="{% url 'account_edit' row.user.pk %}">Edit / reset password</a>{% if not row.self and row.role != "Supreme Root" %}<form method="post" action="{% url 'account_status' row.user.pk %}">{% csrf_token %}<button type="submit">{{ row.user.is_active|yesno:"Deactivate,Activate" }}</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">No accounts available.</td></tr>{% endfor %}
+</tbody></table></div></article>
+{% endblock %}
+<!-- End Code for User Master -->

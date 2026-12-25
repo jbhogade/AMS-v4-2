@@ -1,0 +1,17 @@
+{% extends "dashboard/base.html" %}
+<!-- Start Code for protected root recovery status -->
+{% block title %}Root recovery · AMS{% endblock %}
+{% block breadcrumb %}Root recovery{% endblock %}
+{% block page_content %}
+<div class="heading"><div><small class="eyebrow">Administration</small><h1>Root recovery</h1><p>Protected account recovery status.</p></div></div>
+<article class="glass panel"><h2>Recovery backup</h2>
+<p>Status · <b>{{ status.state|title }}</b></p>
+{% if status.message %}<p>{{ status.message }}</p>{% endif %}
+{% if status.updated_at %}<p>Last updated · {{ status.updated_at }}</p>{% endif %}
+{% if status.missing %}<h3>Missing accounts</h3><ul>{% for name in status.missing %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+{% if status.stale %}<h3>Snapshots needing refresh</h3><ul>{% for name in status.stale %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+{% if status.conflicts %}<h3>Accounts requiring review</h3><ul>{% for name in status.conflicts %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
+<p>Recovery requires an authorized local command. See SETUP.md for the procedure.</p>
+</article>
+{% endblock %}
+<!-- End Code for protected root recovery status -->

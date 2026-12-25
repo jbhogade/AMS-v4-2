@@ -1,0 +1,6 @@
+<!doctype html>
+<!-- Start Code for portal sign-in -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · AMS</title>
+<style>/* Start sign-in styles */ body{background:#17191f;color:#eee;font:17px system-ui;display:grid;place-items:center;min-height:95vh}form{background:#252832;border:1px solid #414552;border-radius:16px;padding:28px;width:min(340px,85vw)}input,button{box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;border-radius:8px;border:1px solid #56596a;background:#191b22;color:#fff;font:inherit}button{background:#a891ff;color:#17191f;font-weight:bold} /* End sign-in styles */</style>
+</head><body><form method="post">{% csrf_token %}<h1>AMS sign in</h1>{{ form.non_field_errors }}<p>{{ form.username.label_tag }}{{ form.username }}{{ form.username.errors }}</p><p>{{ form.password.label_tag }}{{ form.password }}{{ form.password.errors }}</p><input type="hidden" name="next" value="{{ next }}"><button type="submit">Sign in</button></form></body></html>
+<!-- End Code for portal sign-in -->

@@ -29,7 +29,9 @@
   window.AmsAccess={can,role};
   const selector=document.querySelector("#preview-role");
   if(selector){selector.value=role();selector.addEventListener("change",()=>{nativeSet.call(localStorage,roleKey,selector.value);audit("Preview role changed");location.reload();});}
-  document.querySelectorAll("[data-nav-page]").forEach(link=>{link.hidden=!can(link.dataset.navPage,"Read");});
+  document.querySelectorAll("[data-nav-page]").forEach(link=>{link.hidden=link.dataset.underProcess!=="true"&&!can(link.dataset.navPage,"Read");});
+  // The availability message is visible for every preview role.
+  if(document.body.dataset.underProcess==="true")return;
   if(!can(page,"Read")){
     const content=document.querySelector(".content");
     if(content)content.innerHTML='<div class="notice"><b>Access unavailable</b> · Select a permitted preview role to view this page.</div>';

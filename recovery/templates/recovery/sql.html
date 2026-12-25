@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}
+<!-- Start Code for SQL backup history -->
+{% block title %}SQL Database Backup · AMS{% endblock %}
+{% block breadcrumb %}SQL Database Backup{% endblock %}
+{% block page_content %}
+<div class="heading"><div><small class="eyebrow">Administration</small><h1>SQL Database Backup</h1><p>Full copy-only backup of AMS-v4-2.</p></div></div>
+<article class="glass panel"><h2>Take backup</h2>
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+{% if available %}<p>SQL Server writes the backup to the configured server directory.</p>
+<form method="post" class="account-form" onsubmit="return confirm('Take a full SQL Server backup now?')">{% csrf_token %}<button type="submit">Take SQL backup</button></form>
+{% else %}<p>Configure SQL Server and AMS_SQL_BACKUP_DIR before taking a backup. See SETUP.md.</p>{% endif %}
+</article>
+<article class="glass panel tablepanel"><h2>Backup history</h2><div class="tablewrap"><table><thead><tr><th>STARTED</th><th>USER</th><th>FILE</th><th>STATUS</th></tr></thead><tbody>
+{% for run in runs %}<tr><td>{{ run.started_at }}</td><td>{{ run.actor }}</td><td>{{ run.filename }}</td><td>{{ run.status }}</td></tr>
+{% empty %}<tr><td colspan="4">No backup attempts recorded.</td></tr>{% endfor %}
+</tbody></table></div></article>
+{% endblock %}
+<!-- End Code for SQL backup history -->

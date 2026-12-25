@@ -1,3 +1,6 @@
 #-------------- Start Code for requirements -----------------
 Django>=5.2,<5.3
+mssql-django>=1.8,<2
+pyodbc>=5,<6
+cryptography>=44,<47
 #-------------- End of the code ------------------------------

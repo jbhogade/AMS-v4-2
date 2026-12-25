@@ -1,0 +1,9 @@
+/*-------------- Start Code for account forms -----------------*/
+.account-form{display:grid;gap:14px;max-width:640px}
+.account-form p{display:grid;gap:7px;margin:0}
+.account-form input,.account-form select{box-sizing:border-box;width:100%;padding:11px 12px;border:1px solid var(--border,#454753);border-radius:8px;background:#20222b;color:#f0f0f5;font:inherit}
+.account-form button,.account-form a,.tablepanel td button{padding:9px 13px;border-radius:8px;border:1px solid #77708e;background:#332d48;color:#eee;font:inherit;cursor:pointer}
+.account-form small,.account-form .helptext{color:#aaaabd}
+.account-form .errorlist{color:#ff9eac}
+.tablepanel td form{display:inline-block;margin:4px}
+/*-------------- End of the code ------------------------------*/

@@ -1,0 +1,10 @@
+{% load static %}
+<!doctype html>
+<!-- Start Code for database setup and browser migration -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Data setup · AMS</title>
+<style>/* Start setup styles */ body{background:#17191f;color:#eee;font:17px system-ui;max-width:740px;margin:40px auto;padding:16px}button,a{font:inherit;color:#c4b5ff}button{background:#302c46;border:1px solid #a891ff;border-radius:8px;padding:12px;cursor:pointer}pre{white-space:pre-wrap} /* End setup styles */</style>
+</head><body><h1>Data setup</h1><p>Database backend: <b>{{ backend }}</b></p><p>Import previously saved browser records into an empty database. Known unchanged samples are skipped. Original browser storage is retained.</p>
+<button id="import-browser" type="button">Import this browser’s records</button><button id="clean-browser" type="button">Remove known samples from this browser</button><pre id="result" role="status"></pre><p><a href="/">Return to dashboard</a></p>
+{% if not dev_open %}<p><a href="{% url 'account_password_change' %}">Change my password</a></p><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>{% endif %}
+<script src="{% static 'records/setup.js' %}"></script></body></html>
+<!-- End Code for database setup and browser migration -->

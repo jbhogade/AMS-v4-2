@@ -7,16 +7,8 @@
   const today=()=>{const d=new Date(),pad=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
   const norm=x=>String(x??"").trim().toLowerCase();
   const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const initial=()=>({
-    consumables:[
-      {id:"CON-00001",name:"Safety gloves",category:"Safety",unit:"Pair",site:"Pune",qty:40,reorder:10,vendor:"Sample Supplier",history:[]},
-      {id:"CON-00002",name:"Printer paper A4",category:"Stationery",unit:"Ream",site:"Mumbai",qty:8,reorder:10,vendor:"Sample Supplier",history:[]}],
-    parts:[{id:"SPR-00001",name:"Laptop battery",asset_type:"Laptop",unit:"Piece",site:"Pune",qty:5,reorder:2,vendor:"Sample Supplier",history:[]}],
-    accessories:[{id:"ACC-00001",name:"Laptop charger",category:"IT Hardware",asset_type:"Laptop",required:false,notes:""},{id:"ACC-00002",name:"Mobile charger",category:"IT Hardware",asset_type:"Mobile",required:false,notes:""}],
-    mobiles:[{id:"MOB-00001",make:"Samsung",model:"Galaxy A55",model_number:"",product_number:"",serial:"",site:"Pune",status:"In Store",condition:"Good",history:[]}],
-    sims:[{id:"SIM-00001",number:"9000000101",operator:"Sample operator",plan:"Corporate",site:"Pune",status:"In Store",linked_mobile_id:"",history:[]}],
-    lookups:{},rights:{},version:1
-  });
+  // Empty collections keep new installations free of sample records.
+  const initial=()=>({consumables:[],parts:[],accessories:[],mobiles:[],sims:[],lookups:{},rights:{},version:1});
   function load(seed) {
     const raw=Object.fromEntries(["inventory","people","assets"].map(k=>[k,localStorage.getItem(keys[k])]));
     const parse=(k,fallback)=>{if(raw[k]===null)return clone(fallback);try{return JSON.parse(raw[k]);}catch(_){throw Error("Saved "+k+" data could not be read. Preserve browser storage and review it first.");}};

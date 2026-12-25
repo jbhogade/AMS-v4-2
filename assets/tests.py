@@ -1,14 +1,14 @@
-#-------------- Start Code for Asset Master preview tests -----------------
-from django.test import SimpleTestCase
+#-------------- Start Code for Asset Master tests -----------------
+from django.contrib.auth import get_user_model
+from django.test import TestCase
 from django.urls import reverse
 
-
-class AssetPageTests(SimpleTestCase):
-    """Verify that the preview renders without a database connection."""
+class AssetPageTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_user(username="tester"))
 
     def test_asset_page(self):
         response = self.client.get(reverse("asset_list"))
-        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Asset Master")
         self.assertContains(response, "Serial Number (optional)")
         self.assertContains(response, "Purchase Site")
@@ -19,4 +19,4 @@ class AssetPageTests(SimpleTestCase):
         response = self.client.get(reverse("asset_list"))
         self.assertContains(response, 'href="/assets/"')
         self.assertNotContains(response, "All items")
-#-------------- End of the code -------------------
+#-------------- End of the code ------------------------------

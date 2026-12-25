@@ -4,19 +4,19 @@
 A step-by-step Django portal to manage assets, consumables, spare parts, equipment, and accessories.
 
 ## Stack
-Python 3.10+, Django 5.2, Django templates, CSS and small browser-side JavaScript. The current dashboard uses illustrative in-memory data and Django's dummy database backend.
+Python 3.12, Django 5.2, Django templates, CSS, browser JavaScript, and Django ORM. SQL Server is supported through mssql-django and pyodbc. SQLite is the default for local testing.
 
 ## Decisions
 - Build the site completely in Django; no .NET API.
 - Start with the report-only dashboard; add each page to the shared navigation when it is ready for review.
-- No database connection or persistence in this milestone.
+- Persist portal records in Django tables. Start with empty inventory and preserve existing browser records for explicit migration.
 - Provide seven selectable glass-style themes.
-- Consider SQL Server only in a later, separately reviewed phase.
+- SQL Server database name is AMS-v4-2. Configure the instance and credentials through environment variables.
 - Build and confirm one page at a time.
 - Record every code update in CHANGELOG.md with date, time, and summary.
 
 ## Status
-Dashboard and Employees page created and ready for review. The whole AMS is not complete; remaining inventory pages, authentication, server-side persistence, SQL Server, and deployment are future work.
+Dashboard, Employees and Assets are available for local testing. Django sign-in and persistent tables are implemented. SQL Server connection requires a reachable configured instance and remains unverified here. The whole AMS is incomplete. Pages marked Under Process remain blocked. Server-side role authorization and production deployment remain future work.
 
 Update this file with scope and status after each project change.
 
@@ -188,3 +188,29 @@ The Employee Exit page displays the proposed email backup message for discussion
 The Email Login review note uses the user's supplied wording. The wording and process remain pending a later decision.
 
 The email review note is visible on Employee Master and Employee Exit. Handover printouts show it for saved email revocations. Its wording remains pending review.
+
+### Inventory page availability
+
+Dashboard, Employees and Assets remain open. Pages below Assets show Under Process. Remove a page slug from operations/availability.py when the user requests it be opened.
+
+The specified email backup sentence is removed from saved handover remarks when Employee Master opens. Other remarks are retained.
+
+## Persistent database testing
+
+The records app provides queryable tables for employees, assets, assignments, facilities, exit reports, stock masters, lookups and history. Full source payloads preserve additional workflow fields. Collection writes use revisions to detect concurrent changes. The Data setup page supports explicit browser import and removal of unchanged known sample records. Browser data is origin-specific. See SETUP.md for commands and limitations. The preview role selector does not enforce server permissions.
+
+## User Master
+
+Django authentication backs independent AMS-v4-2 accounts. Roles are Viewer, Standard User, Admin, Super Root and Supreme Root. Root roles manage accounts with rank guards. New or reset passwords require a change at sign-in. The create_ams_root command bootstraps the first account interactively. Role checks run on the server, with security events and local sign-in throttling. Site is metadata, and production deployment needs a shared throttle cache. The Dashboard design remains independent of AMS-Test.
+
+## Recovery and backup
+
+Root recovery uses an opt-in external Fernet-encrypted vault and explicit local recovery commands. SQL Server copy-only backups are available to root roles when configured. No automatic account resurrection or database restore is enabled. See SETUP.md for key custody, server permissions and recovery steps. SQL Server execution requires an available instance.
+
+## Email handover note placement
+
+The email review note appears only on the Asset Handover Form when email access was selected for revocation. It is absent from Employee Master and the Exit dialog.
+
+## Temporary development access
+
+Trusted client addresses can open the portal in DEBUG mode without login. The in-memory development identity has Admin-level business access and cannot manage root accounts or backups. Set AMS_DEV_OPEN=false to restore login. Production DEBUG=false always disables bypass.
